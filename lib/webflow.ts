@@ -1,5 +1,7 @@
 // Webflow CMS API client — server-side only, never import in client components
 
+import { parseLanes, pickActiveCampaign, type AppCampaign } from "./campaign";
+
 const BASE = "https://api.webflow.com/v2";
 
 const COLLECTIONS = {
@@ -11,6 +13,7 @@ const COLLECTIONS = {
   groups: "694eff6ac57ffe6994797761",
   cities: "6970957a11505bf2aa488045",
   nextSteps: "6a06a5f50e11665321904497",
+  appCampaigns: "6b14479ecac501dfcc35f6e2",
 } as const;
 
 interface WfImage {
@@ -349,6 +352,7 @@ export interface AppNextStep {
   title: string;
   href: string;
   sortOrder: number;
+  imageSrc?: string;
 }
 
 export async function getNextSteps(): Promise<AppNextStep[]> {
@@ -363,8 +367,57 @@ export async function getNextSteps(): Promise<AppNextStep[]> {
       title: item.fieldData.name as string,
       href: (item.fieldData.link as string | null) ?? "#",
       sortOrder: (item.fieldData["sort-order"] as number | null) ?? 0,
+      imageSrc: (item.fieldData["card-image"] as WfImage | null)?.url,
     }))
     .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+function str(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * The App Campaign that should take over the home screen right now, or null.
+ * Staff control it in the Webflow "App Campaigns" collection: the item must be
+ * published, have "Is On" switched on, and (if set) now must be between Starts
+ * and Ends. Revalidates every 5 minutes, so a start or end time takes effect
+ * within about 5 minutes.
+ */
+export async function getActiveCampaign(now: Date = new Date()): Promise<AppCampaign | null> {
+  const res = await wfFetch<WfListResponse>(
+    `/collections/${COLLECTIONS.appCampaigns}/items?limit=20`,
+    300
+  );
+  const campaigns: AppCampaign[] = res.items
+    .filter((item) => !item.isArchived && !item.isDraft)
+    .map((item) => {
+      const fd = item.fieldData;
+      return {
+        id: item.id,
+        name: fd.name as string,
+        isOn: fd["is-on"] === true,
+        starts: str(fd.starts),
+        ends: str(fd.ends),
+        greeting: str(fd.greeting),
+        eyebrow: str(fd.eyebrow),
+        title: str(fd.title),
+        titleScript: str(fd["title-script"]),
+        titleImageSrc: (fd["title-image"] as WfImage | null)?.url,
+        tagline: str(fd.tagline),
+        heroImageSrc: (fd["hero-image"] as WfImage | null)?.url,
+        giveLabel: str(fd["give-label"]),
+        giveHref: str(fd["give-link"]),
+        pledgeLabel: str(fd["pledge-label"]),
+        pledgeHref: str(fd["pledge-link"]),
+        helperText: str(fd["helper-text"]),
+        lanesHeading: str(fd["lanes-heading"]),
+        lanes: parseLanes(fd.lanes),
+        reportEyebrow: str(fd["report-eyebrow"]),
+        reportLine: str(fd["report-line"]),
+        reportHref: str(fd["report-link"]),
+      };
+    });
+  return pickActiveCampaign(campaigns, now);
 }
 
 async function fetchGoogleDocLines(docUrl: string): Promise<string[]> {

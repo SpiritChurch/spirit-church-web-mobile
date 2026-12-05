@@ -39,6 +39,7 @@ spirit-church-web-mobile/
 | Groups Sync         | DECOMMISSIONED | `docs/Development/groups-sync.md`  |
 | Outreach Sync       | DECOMMISSIONED | `docs/Development/outreach-sync.md`    |
 | Giving              | ACTIVE   | `docs/Development/giving.md`           |
+| Campaign Mode       | BUILT    | `docs/Development/campaign-mode.md`    |
 | Auth / User Account | PLANNING | `docs/Development/auth.md`             |
 
 ## Documentation Table of Contents
@@ -61,6 +62,7 @@ spirit-church-web-mobile/
 
 | File | Description |
 | ---- | ----------- |
+| `campaign-mode.md` | CMS-switched campaign home screen ("Legacy mode"): Give / Pledge, lanes, report line |
 | `sermon-notes-history.md` | Persist sermon notes via localStorage (survives browser close); browse/edit/delete past sermons' notes |
 
 <!-- Add PRDs as features are planned -->
@@ -90,6 +92,7 @@ spirit-church-web-mobile/
 | `groups-sync.md`  | DECOMMISSIONED (2026-07-29) — replaced by a different sync process outside this repo; kept for historical reference |
 | `outreach-sync.md` | DECOMMISSIONED (2026-08-03) — replaced by a different sync process outside this repo; kept for historical reference |
 | `giving.md`        | Giving tab — external redirect to Overflow donation page, no in-app page |
+| `campaign-mode.md` | App Campaigns CMS collection, Legacy mode layout, yearly on/off steps |
 
 ### Debug/ — Troubleshooting
 
