@@ -163,11 +163,11 @@ export function CampaignHome({ campaign, nextSteps, children }: CampaignHomeProp
               href={c.altGiveHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-16 items-center justify-between rounded-full px-6 text-[19px] font-black active:scale-[0.97]"
-              style={{ backgroundColor: TILE, color: CREAM }}
+              className="flex h-16 items-center justify-between rounded-full border-2 px-6 text-[19px] font-black active:scale-[0.97]"
+              style={{ borderColor: GOLD, color: GOLD }}
             >
               <span>{c.altGiveLabel ?? "Give stock or crypto"}</span>
-              <ArrowRight size={22} strokeWidth={2.4} style={{ color: GOLD }} />
+              <ArrowRight size={22} strokeWidth={2.4} />
             </a>
           )}
           {c.pledgeHref && (
@@ -175,11 +175,11 @@ export function CampaignHome({ campaign, nextSteps, children }: CampaignHomeProp
               href={c.pledgeHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-16 items-center justify-between rounded-full border-2 px-6 text-[19px] font-black active:scale-[0.97]"
-              style={{ borderColor: GOLD, color: GOLD }}
+              className="flex h-16 items-center justify-between rounded-full px-6 text-[19px] font-black active:scale-[0.97]"
+              style={{ backgroundColor: TILE, color: CREAM }}
             >
               <span>{c.pledgeLabel ?? "Make a pledge"}</span>
-              <ArrowRight size={22} strokeWidth={2.4} />
+              <ArrowRight size={22} strokeWidth={2.4} style={{ color: GOLD }} />
             </a>
           )}
           {c.helperText && (
