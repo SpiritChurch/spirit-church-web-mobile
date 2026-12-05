@@ -114,3 +114,39 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/* Campaign theme (Legacy mode). On while an App Campaigns item is active;
+   see app/(tabs)/layout.tsx and docs/Development/campaign-mode.md. */
+body:has(.campaign-theme) {
+  background: #1e1d1d;
+  color: #f4efe6;
+  --background: #1e1d1d;
+  --foreground: #f4efe6;
+  --color-ink-900: #f4efe6;
+  --color-ink-800: #e8e1d4;
+  --color-ink-700: #d6cfc2;
+  --color-ink-600: #bdb6aa;
+  --color-ink-500: #a9a296;
+  --color-ink-400: #8f887c;
+  --color-ink-300: #3a3737;
+  --color-ink-200: #2a2828;
+  --color-ink-100: #2a2828;
+  --color-brand-700: #d1ae62;
+  --color-brand-600: #d1ae62;
+  --color-brand-500: #d1ae62;
+  --color-brand-400: #d1ae62;
+  --color-brand-300: #8a7440;
+  --color-brand-200: #5a4b2a;
+  --color-brand-50: #2a2828;
+}
+body:has(.campaign-theme) .bg-white { background-color: #2a2828; }
+body:has(.campaign-theme) .bg-ink-50 { background-color: #2a2828; }
+body:has(.campaign-theme) .hover\:bg-ink-50:hover { background-color: #3a3737; }
+body:has(.campaign-theme) .bg-brand-600.text-white,
+body:has(.campaign-theme) .bg-brand-600 .text-white { color: #1e1d1d; }
+body:has(.campaign-theme) textarea,
+body:has(.campaign-theme) input { color: #f4efe6; }
+body:has(.campaign-theme) textarea::placeholder,
+body:has(.campaign-theme) input::placeholder { color: #8f887c; }
+body:has(.campaign-theme) nav.fixed { background: #1a1919; border-top-color: #3a3737; }
+body:has(.campaign-theme) nav.fixed .text-ink-600 { color: #8f887c; }

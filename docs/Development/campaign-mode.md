@@ -11,6 +11,7 @@
 | `components/home/campaign/CampaignHome.tsx` | Layout 1b, server component |
 | `components/home/HomeHeader.tsx` | New optional `greeting` and `tone="dark"` props |
 | `app/(tabs)/page.tsx` | Renders `CampaignHome` when a campaign is active, else the normal home |
+| `app/(tabs)/layout.tsx` + `app/globals.css` (`body:has(.campaign-theme)`) | While a campaign is on, every tab (Notes, Events, Home) switches to the dark Legacy theme: ink/brand tokens remapped to cream/gold, white cards to #2A2828, dark nav |
 
 ## Webflow CMS
 
