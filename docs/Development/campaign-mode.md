@@ -27,6 +27,7 @@
 | `tagline` | PlainText | "A faith that lasts." |
 | `hero-image` | Image | Hero background photo |
 | `give-label` / `give-link` | PlainText / Link | Gold button |
+| `alt-give-label` / `alt-give-link` | PlainText / Link | Dark second give button between Give and Pledge, e.g. "Give stock or crypto" to the Overflow main page (hidden without link) |
 | `pledge-label` / `pledge-link` | PlainText / Link | Outline button (hidden without link) |
 | `helper-text` | PlainText | Line under buttons |
 | `lanes-heading` / `lanes` | PlainText | Lanes as a comma list |

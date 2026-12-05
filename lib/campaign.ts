@@ -16,6 +16,9 @@ export interface AppCampaign {
   heroImageSrc?: string;
   giveLabel?: string;
   giveHref?: string;
+  /** Second give button, e.g. stock / crypto (Overflow main page). */
+  altGiveLabel?: string;
+  altGiveHref?: string;
   pledgeLabel?: string;
   pledgeHref?: string;
   helperText?: string;

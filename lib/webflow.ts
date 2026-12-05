@@ -410,6 +410,8 @@ export async function getActiveCampaign(now: Date = new Date()): Promise<AppCamp
         heroImageSrc: (fd["hero-image"] as WfImage | null)?.url,
         giveLabel: str(fd["give-label"]),
         giveHref: str(fd["give-link"]),
+        altGiveLabel: str(fd["alt-give-label"]),
+        altGiveHref: str(fd["alt-give-link"]),
         pledgeLabel: str(fd["pledge-label"]),
         pledgeHref: str(fd["pledge-link"]),
         helperText: str(fd["helper-text"]),
