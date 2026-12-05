@@ -24,6 +24,7 @@ export interface AppCampaign {
   reportEyebrow?: string;
   reportLine?: string;
   reportHref?: string;
+  reportLinkLabel?: string;
 }
 
 /** True when the campaign's switch is on and `now` falls inside its optional window. */

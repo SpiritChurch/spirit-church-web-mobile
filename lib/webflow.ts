@@ -353,12 +353,14 @@ export interface AppNextStep {
   href: string;
   sortOrder: number;
   imageSrc?: string;
+  /** Optional second line on the Legacy mode photo cards. */
+  subtitle?: string;
 }
 
 export async function getNextSteps(): Promise<AppNextStep[]> {
   const res = await wfFetch<WfListResponse>(
     `/collections/${COLLECTIONS.nextSteps}/items?limit=100`,
-    3600
+    300
   );
   return res.items
     .filter((item) => !item.isArchived && !item.isDraft)
@@ -368,6 +370,7 @@ export async function getNextSteps(): Promise<AppNextStep[]> {
       href: (item.fieldData.link as string | null) ?? "#",
       sortOrder: (item.fieldData["sort-order"] as number | null) ?? 0,
       imageSrc: (item.fieldData["card-image"] as WfImage | null)?.url,
+      subtitle: (item.fieldData["card-subtitle"] as string | null) || undefined,
     }))
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
@@ -415,6 +418,7 @@ export async function getActiveCampaign(now: Date = new Date()): Promise<AppCamp
         reportEyebrow: str(fd["report-eyebrow"]),
         reportLine: str(fd["report-line"]),
         reportHref: str(fd["report-link"]),
+        reportLinkLabel: str(fd["report-link-label"]),
       };
     });
   return pickActiveCampaign(campaigns, now);
