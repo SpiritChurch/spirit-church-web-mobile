@@ -143,8 +143,8 @@ export function CampaignHome({ campaign, nextSteps, children }: CampaignHomeProp
         </div>
       </div>
 
-      {/* Give / Pledge */}
-      {(c.giveHref || c.pledgeHref) && (
+      {/* Give / Give stock or crypto / Pledge */}
+      {(c.giveHref || c.altGiveHref || c.pledgeHref) && (
         <div className="flex flex-col gap-3 px-4 pb-2 pt-5">
           {c.giveHref && (
             <a
@@ -156,6 +156,18 @@ export function CampaignHome({ campaign, nextSteps, children }: CampaignHomeProp
             >
               <span>{c.giveLabel ?? "Give"}</span>
               <ArrowRight size={22} strokeWidth={2.4} />
+            </a>
+          )}
+          {c.altGiveHref && (
+            <a
+              href={c.altGiveHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-16 items-center justify-between rounded-full px-6 text-[19px] font-black active:scale-[0.97]"
+              style={{ backgroundColor: TILE, color: CREAM }}
+            >
+              <span>{c.altGiveLabel ?? "Give stock or crypto"}</span>
+              <ArrowRight size={22} strokeWidth={2.4} style={{ color: GOLD }} />
             </a>
           )}
           {c.pledgeHref && (
