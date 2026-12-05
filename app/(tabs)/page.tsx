@@ -5,7 +5,8 @@ import { EventCard } from "@/components/home/EventCard";
 import { NextStepCard } from "@/components/home/NextStepCard";
 import { GroupCard } from "@/components/home/GroupCard";
 import { ViewAllCard } from "@/components/home/ViewAllCard";
-import { getEvents, getGroups, getHeaderCards, getNextSteps } from "@/lib/webflow";
+import { CampaignHome } from "@/components/home/campaign/CampaignHome";
+import { getActiveCampaign, getEvents, getGroups, getHeaderCards, getNextSteps } from "@/lib/webflow";
 
 const NEXT_STEP_COLORS = [
   "#21332b", // brand-900
@@ -15,35 +16,16 @@ const NEXT_STEP_COLORS = [
 ];
 
 export default async function HomePage() {
-  const [events, sliderCards, groups, nextSteps] = await Promise.all([
+  const [events, sliderCards, groups, nextSteps, campaign] = await Promise.all([
     getEvents().catch(() => []),
     getHeaderCards().catch(() => []),
     getGroups().catch(() => []),
     getNextSteps().catch(() => []),
+    getActiveCampaign().catch(() => null),
   ]);
 
-  const defaultHero = sliderCards.find((card) => !card.scheduleDay) ?? sliderCards[0];
-
-  return (
-    <div className="pb-6">
-      <HomeHeader />
-
-      <HeroBannerClient
-        cards={sliderCards}
-        fallback={defaultHero ?? { text: "Welcome to Spirit Church", href: "#" }}
-      />
-
-      <CarouselSection title="Your next step">
-        {nextSteps.map((step, i) => (
-          <NextStepCard
-            key={step.id}
-            title={step.title}
-            href={step.href}
-            color={NEXT_STEP_COLORS[i % NEXT_STEP_COLORS.length]}
-          />
-        ))}
-      </CarouselSection>
-
+  const moreSections = (
+    <>
       <CarouselSection title="Upcoming events">
         {events.slice(0, 8).map((event) => (
           <EventCard
@@ -80,6 +62,41 @@ export default async function HomePage() {
           </a>
         </div>
       )}
+    </>
+  );
+
+  // Legacy mode: an App Campaign is switched on in Webflow and inside its window.
+  if (campaign) {
+    return (
+      <CampaignHome campaign={campaign} nextSteps={nextSteps}>
+        {moreSections}
+      </CampaignHome>
+    );
+  }
+
+  const defaultHero = sliderCards.find((card) => !card.scheduleDay) ?? sliderCards[0];
+
+  return (
+    <div className="pb-6">
+      <HomeHeader />
+
+      <HeroBannerClient
+        cards={sliderCards}
+        fallback={defaultHero ?? { text: "Welcome to Spirit Church", href: "#" }}
+      />
+
+      <CarouselSection title="Your next step">
+        {nextSteps.map((step, i) => (
+          <NextStepCard
+            key={step.id}
+            title={step.title}
+            href={step.href}
+            color={NEXT_STEP_COLORS[i % NEXT_STEP_COLORS.length]}
+          />
+        ))}
+      </CarouselSection>
+
+      {moreSections}
     </div>
   );
 }
