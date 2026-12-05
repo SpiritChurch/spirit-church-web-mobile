@@ -46,5 +46,6 @@ New optional `card-image` (Image). Only used in campaign mode for the first two 
 - Created App Campaigns collection and Next Steps `card-image` field in Webflow; added draft item "Legacy Sunday 2026" (Is On off; Dec 6 7:00 AM to 2:00 PM Arizona).
 - Built `lib/campaign.ts` test-first (8 tests), `getActiveCampaign()`, `CampaignHome`, header props, page switch.
 - Verified: 24/24 tests pass, typecheck clean, no new lint findings, rendered locally at 390 px with sample data.
+- Connected the Vercel project to this GitHub repo (it had been unlinked since the 2026-10-28 transfer), so pull requests now get Vercel previews and merges to main deploy.
 
 **Status:** BUILT, awaiting Vercel preview approval.
