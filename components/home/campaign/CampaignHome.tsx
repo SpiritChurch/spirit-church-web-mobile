@@ -220,15 +220,17 @@ export function CampaignHome({ campaign, nextSteps, children }: CampaignHomeProp
               backgroundColor: CREAM,
               backgroundImage: "url(/images/legacy/report-texture.jpg)",
               border: `1px solid ${GOLD}4D`,
-              color: INK,
+              color: CREAM,
             }}
           >
             {c.reportEyebrow && (
-              <span className="text-[11px] font-bold tracking-[0.14em]">{c.reportEyebrow}</span>
+              <span className="text-[11px] font-bold tracking-[0.14em]" style={{ color: GOLD }}>
+                {c.reportEyebrow}
+              </span>
             )}
             <span className="text-[22px] font-black leading-[1.2]">{c.reportLine}</span>
             {c.reportHref && (
-              <span className="flex items-center gap-1 text-[13px] text-[#3A3633]">
+              <span className="flex items-center gap-1 text-[13px]" style={{ color: GOLD }}>
                 {c.reportLinkLabel ?? "Read the report"} <ArrowUpRight size={14} />
               </span>
             )}
