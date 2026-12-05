@@ -114,3 +114,35 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/* Campaign theme (Legacy mode). On while an App Campaigns item is active;
+   see app/(tabs)/layout.tsx and docs/Development/campaign-mode.md. */
+body:has(.campaign-theme) { background: #1e1d1d; color: #f4efe6; }
+body:has(.campaign-theme) .text-ink-900 { color: #f4efe6; }
+body:has(.campaign-theme) .text-ink-800 { color: #e8e1d4; }
+body:has(.campaign-theme) .text-ink-700 { color: #d6cfc2; }
+body:has(.campaign-theme) .text-ink-600 { color: #bdb6aa; }
+body:has(.campaign-theme) .text-ink-500 { color: #a9a296; }
+body:has(.campaign-theme) .text-ink-400 { color: #8f887c; }
+body:has(.campaign-theme) .text-ink-300 { color: #5a5656; }
+body:has(.campaign-theme) .text-brand-700 { color: #d1ae62; }
+body:has(.campaign-theme) .text-brand-600 { color: #d1ae62; }
+body:has(.campaign-theme) .text-brand-500 { color: #d1ae62; }
+body:has(.campaign-theme) .text-brand-400 { color: #d1ae62; }
+body:has(.campaign-theme) .bg-white { background-color: #2a2828; }
+body:has(.campaign-theme) .bg-ink-50 { background-color: #2a2828; }
+body:has(.campaign-theme) .bg-ink-100 { background-color: #2a2828; }
+body:has(.campaign-theme) .bg-ink-200 { background-color: #242222; }
+body:has(.campaign-theme) .bg-ink-300 { background-color: #3a3737; }
+body:has(.campaign-theme) .bg-brand-50 { background-color: #2a2828; }
+body:has(.campaign-theme) .bg-brand-600 { background-color: #d1ae62; }
+body:has(.campaign-theme) .border-ink-300 { border-color: #3a3737; }
+body:has(.campaign-theme) .border-ink-100 { border-color: #3a3737; }
+body:has(.campaign-theme) .border-brand-400 { border-color: #d1ae62; }
+body:has(.campaign-theme) .border-brand-300 { border-color: #8a7440; }
+body:has(.campaign-theme) .ring-brand-200 { --tw-ring-color: #5a4b2a; }
+body:has(.campaign-theme) .hover\:bg-ink-50:hover { background-color: #3a3737; }
+body:has(.campaign-theme) .bg-brand-600.text-white, body:has(.campaign-theme) .bg-brand-600 .text-white { color: #1e1d1d; }
+body:has(.campaign-theme) textarea::placeholder, body:has(.campaign-theme) input::placeholder { color: #8f887c; }
+body:has(.campaign-theme) nav.fixed { background: #1a1919; border-top-color: #3a3737; }
+body:has(.campaign-theme) nav.fixed .text-ink-600 { color: #8f887c; }
