@@ -13,7 +13,8 @@ export default async function TabsLayout({
 
   return (
     <>
-      {campaign && <span className="campaign-theme hidden" aria-hidden="true" />}
+      {/* Otherwise the everyday Spirit theme (Protea & Aloe) is on. */}
+      <span className={`${campaign ? "campaign-theme" : "spirit-theme"} hidden`} aria-hidden="true" />
       <div className="mx-auto w-full max-w-lg pb-20">{children}</div>
       <BottomNav />
     </>

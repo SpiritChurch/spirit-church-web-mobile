@@ -74,6 +74,14 @@ Run `npm test` to verify all unit tests pass.
 
 ## Recent Sessions
 
+### Session 09 (2026-12-13) — Option A home (Protea & Aloe)
+
+**Goal:** Brad picked redesign Option A in Protea / Aloe: Legacy-style dark home all year, photo cards for every next step.
+
+- `app/(tabs)/layout.tsx` adds a `.spirit-theme` marker when no campaign is on; `app/globals.css` maps the ink/brand classes to the dark Protea palette (same approach as `.campaign-theme`).
+- Next steps render as a 2-column photo grid (`components/home/NextStepGrid.tsx`) using Webflow Card Image, with real Spirit photo fallbacks in `public/images/next-steps/` matched by title. `NextStepCard` (color tiles) removed.
+- New Today's message card (`components/home/TodayMessageCard.tsx`) links to /notes.
+
 ### Session 08 (2026-08-27) — CMS-controlled hero card scheduling
 
 **Goal:** Give the client control over Sunday hero card content and timing through Webflow, instead of requiring a code change (`lib/sunday-hero.ts`'s hardcoded windows) whenever service times or card copy changed.
@@ -139,17 +147,3 @@ Run `npm test` to verify all unit tests pass.
 
 ---
 
-### Session 06 (2026-06-04) — Home screen section reorder
-
-**Goal:** Move "Your next step" carousel above "Upcoming events" on the home screen.
-
-**Solution:** Swapped the two `<CarouselSection>` blocks in `app/(tabs)/page.tsx`. No data or component changes needed.
-
-**Files Modified:**
-- `app/(tabs)/page.tsx` — moved "Your next step" section above "Upcoming events"
-
-**Status:** VERIFIED WORKING (confirmed via browser DOM snapshot)
-
----
-
-*Older sessions archived in `docs/Archive/sessions/` — see `session-018.md` for Session 03 (Time-gated hero banner, superseded by Session 08 above) and `session-019.md` for Session 04 (Group images in home carousel).*

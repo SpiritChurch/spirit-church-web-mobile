@@ -10,10 +10,7 @@ interface SermonOutlineProps {
 
 export function SermonOutline({ chunks, chunkNotes, onSaveNote }: SermonOutlineProps) {
   return (
-    <div className="mx-4 rounded-2xl bg-white px-5 py-5">
-      <p className="mb-4 text-[11px] font-semibold uppercase tracking-widest text-ink-600">
-        Sermon Notes
-      </p>
+    <div className="px-4 pb-2">
       <div className="space-y-0">
         {chunks.map((chunk, i) => (
           <div key={i}>
@@ -24,7 +21,7 @@ export function SermonOutline({ chunks, chunkNotes, onSaveNote }: SermonOutlineP
               onSaveNote={onSaveNote}
             />
             {i < chunks.length - 1 && (
-              <hr className="my-5 border-ink-100" />
+              <div className="h-6" />
             )}
           </div>
         ))}
