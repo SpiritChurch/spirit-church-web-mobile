@@ -11,6 +11,7 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 | `app/(tabs)/notes/page.tsx` | Server page — fetches message from Webflow, renders SermonHeader + NotesClient |
 | `lib/webflow.ts` → `getLatestMessage()` | Fetches latest message item, resolves speaker, pulls Google Doc notes |
 | `components/notes/NotesClient.tsx` | Client shell — owns `freeNotes` + `chunkNotes` state (localStorage-backed via `lib/notesStorage.ts`, keyed per `messageId`), wires all child components |
+| `lib/outline.ts` → `chunkLines()` | Splits Google Doc lines into outline chunks on `---`/`___` rules; drops blank chunks and leading announcement chunks |
 | `components/notes/SermonOutline.tsx` | Renders Google Doc lines; handles text selection → quick note |
 | `components/notes/NoteEditor.tsx` | My Notes textarea + include-sermon toggle + copy/share actions |
 | `components/notes/FloatingNoteButton.tsx` | Green FileText FAB — opens Notes modal |
@@ -48,6 +49,21 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - Logic runs server-side in `getLatestMessage()` — compute the most recent Sunday-at-6AM window, fetch the item whose date matches
 
 ## Recent Sessions
+
+### Session 14 (2026-12-13) — Drop announcements and blank chunks from the outline
+
+**Goal/Problem:** The Dec 13 "My Missing Peace" notes doc started with announcement slides (Christmas Services Dec 19 & 20 with times + URL, 21 Days of Prayer & Fasting Jan 3–23), each showing as its own chunk with an Add Notes button.
+
+**Solution:**
+- Removed the announcement text from the doc ("App Notes - My Missing Peace", Brad's personal Drive; edited through the Carly connector because the Google Docs connector only reaches the spiritchurch.co account). Text-only replacement leaves empty paragraphs behind.
+- Moved `chunkLines` from `NotesClient.tsx` to `lib/outline.ts` and made it drop chunks that are all blank lines, and drop leading chunks that look like announcements (a month + day date, a clock time like 5:00 PM, or a spiritchurch.co/ URL, with no scripture "(NIV)"-style reference). Only chunks before the first sermon chunk are dropped; if every chunk matches, nothing is dropped.
+- Added `lib/__tests__/outline.test.ts`.
+
+**Note:** chunk notes are stored by chunk index, so a past saved message whose doc began with announcements will see its chunk notes shift by the number of dropped chunks.
+
+**Status:** PR open, waiting on Brad's OK to merge.
+
+---
 
 ### Session 13 (2026-08-16) — Sermon notes history: localStorage persistence + Past Messages
 
@@ -131,19 +147,3 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - `components/notes/NotesClient.tsx` — removed `flushSync` import and usage; added `pendingToastRef`; moved `toast.success()` into the `chunkNotes` useEffect
 
 **Status:** Awaiting device testing
-
----
-
-### Session 09 (2026-06-06) — Remove savedNote inline display from outline
-
-**Goal/Problem:** Saved chunk notes were being rendered as a left-bordered block between the outline text and the "Remove Note" button, duplicating the content visibly in the outline while the accordion was open.
-
-**Solution:**
-- Removed the `savedNote` render block from `InlineNoteChunk` — the `savedNote` prop is still received (needed for share/copy output) but no longer displayed in the outline UI.
-
-**Files Modified:**
-- `components/notes/InlineNoteChunk.tsx` — removed `{savedNote.trim() && <div>...</div>}` block
-
-**Status:** Awaiting device testing
-
-

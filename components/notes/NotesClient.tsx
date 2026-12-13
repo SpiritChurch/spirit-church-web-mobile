@@ -7,6 +7,7 @@ import { NoteEditor } from "./NoteEditor";
 import { FloatingNoteButton } from "./FloatingNoteButton";
 import { MyNotesModal } from "./MyNotesModal";
 import { getNotes, saveNotes, deleteNotes } from "@/lib/notesStorage";
+import { chunkLines } from "@/lib/outline";
 
 interface NotesClientProps {
   messageId: string;
@@ -14,21 +15,6 @@ interface NotesClientProps {
   speaker: string;
   date: string;
   outlineLines: string[];
-}
-
-function chunkLines(lines: string[]): string[][] {
-  const chunks: string[][] = [];
-  let current: string[] = [];
-  for (const line of lines) {
-    if (/^[_-]{3,}$/.test(line.trim())) {
-      if (current.length > 0) chunks.push(current);
-      current = [];
-    } else {
-      current.push(line);
-    }
-  }
-  if (current.length > 0) chunks.push(current);
-  return chunks.length > 0 ? chunks : [lines];
 }
 
 export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLines }: NotesClientProps) {
