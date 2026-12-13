@@ -13,6 +13,7 @@
  *  - numbered:  `**1:** text` or `1. text`
  *  - quote:     a line starting with a quote mark
  *  - paragraph: anything else
+ *  - list:      3+ short plain lines right after a heading, shown as tiles
  */
 
 export interface Run {
@@ -27,7 +28,8 @@ export type NoteBlock =
   | { type: "question"; text: string }
   | { type: "numbered"; number: string; runs: Run[] }
   | { type: "quote"; runs: Run[] }
-  | { type: "paragraph"; runs: Run[] };
+  | { type: "paragraph"; runs: Run[] }
+  | { type: "list"; items: Run[][] };
 
 // Private-use stand-ins for escaped characters, so `\*` never reads as markup.
 const ESC_STAR = "";
@@ -101,8 +103,50 @@ function scriptureBlock(line: string): NoteBlock | null {
   return { type: "scripture", reference: m[1].trim(), translation: m[2], verses };
 }
 
+// Words that keep a capital when an ALL CAPS heading is sentence-cased.
+const KEEP_CAPS = /\b(i|i[’']\w+|god|jesus|christ|lord|holy|spirit|bible|father|son)\b/g;
+
+/** "HOW WE KNOW WE’RE OFFENDED" → "How we know we’re offended". */
+export function sentenceCase(text: string): string {
+  if (!isAllCaps(text)) return text;
+  const lower = text.toLowerCase().replace(KEEP_CAPS, (w) => w.charAt(0).toUpperCase() + w.slice(1));
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+const LIST_MIN = 3;
+const LIST_MAX_CHARS = 70;
+
+function isListLine(block: NoteBlock): block is { type: "paragraph"; runs: Run[] } {
+  if (block.type !== "paragraph") return false;
+  const text = block.runs.map((r) => r.text).join("");
+  return text.length <= LIST_MAX_CHARS && !block.runs.some((r) => r.bold);
+}
+
+/** Groups short plain lines that follow a heading into one tile list. */
+function groupLists(blocks: NoteBlock[]): NoteBlock[] {
+  const out: NoteBlock[] = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const block = blocks[i];
+    out.push(block);
+    i++;
+    if (block.type !== "heading") continue;
+    let j = i;
+    while (j < blocks.length && isListLine(blocks[j])) j++;
+    if (j - i >= LIST_MIN) {
+      out.push({ type: "list", items: blocks.slice(i, j).map((b) => (b as { runs: Run[] }).runs) });
+      i = j;
+    }
+  }
+  return out;
+}
+
 /** Turns one chunk of note lines (between `---` rules) into display blocks. */
 export function toBlocks(lines: string[]): NoteBlock[] {
+  return groupLists(lineBlocks(lines));
+}
+
+function lineBlocks(lines: string[]): NoteBlock[] {
   const blocks: NoteBlock[] = [];
   for (const raw of lines) {
     const line = raw.trim();

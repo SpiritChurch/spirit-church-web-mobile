@@ -4,6 +4,8 @@ import { CarouselSection } from "@/components/home/CarouselSection";
 import { EventCard } from "@/components/home/EventCard";
 import { NextStepGrid } from "@/components/home/NextStepGrid";
 import { TodayMessageCard } from "@/components/home/TodayMessageCard";
+import { InviteHeroCard } from "@/components/home/InviteHeroCard";
+import { activeInviteHero } from "@/lib/invite-hero";
 import { GroupCard } from "@/components/home/GroupCard";
 import { ViewAllCard } from "@/components/home/ViewAllCard";
 import { CampaignHome } from "@/components/home/campaign/CampaignHome";
@@ -70,16 +72,22 @@ export default async function HomePage() {
     );
   }
 
+  // A seasonal invite (e.g. Christmas) replaces the Webflow header card while it runs.
+  const inviteHero = activeInviteHero();
   const defaultHero = sliderCards.find((card) => !card.scheduleDay) ?? sliderCards[0];
 
   return (
     <div className="pb-6">
       <HomeHeader />
 
-      <HeroBannerClient
-        cards={sliderCards}
-        fallback={defaultHero ?? { text: "Welcome to Spirit Church", href: "#" }}
-      />
+      {inviteHero ? (
+        <InviteHeroCard hero={inviteHero} />
+      ) : (
+        <HeroBannerClient
+          cards={sliderCards}
+          fallback={defaultHero ?? { text: "Welcome to Spirit Church", href: "#" }}
+        />
+      )}
 
       <NextStepGrid steps={nextSteps} />
 

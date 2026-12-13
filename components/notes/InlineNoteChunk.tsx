@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { PlusCircle } from "lucide-react";
-import { toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
+import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
 
 interface InlineNoteChunkProps {
   lines: string[];
@@ -53,7 +53,7 @@ const handleBlur = () => {
         onClick={handleToggle}
         onMouseDown={() => { if (isOpen) discardRef.current = true; }}
         onTouchStart={() => { if (isOpen) discardRef.current = true; }}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-ink-300 px-3.5 py-1.5 text-[12px] font-semibold text-ink-700 transition-opacity active:opacity-60"
+        className="ml-auto mt-3 flex w-fit items-center gap-1.5 rounded-full border border-ink-300 px-3.5 py-1.5 text-[12px] font-semibold text-ink-700 transition-opacity active:opacity-60"
       >
         <PlusCircle
           size={15}
@@ -105,7 +105,19 @@ function NoteBlockView({ block }: { block: NoteBlock }) {
       return (
         <div className="pt-2">
           <div className="mb-2 h-[3px] w-8 rounded-full bg-brand-500" />
-          <h2 className="text-[20px] font-black leading-tight tracking-[0.01em] text-ink-900">{block.text}</h2>
+          <h2 className="text-[22px] font-black leading-[1.15] tracking-[-0.01em] text-ink-900">
+            {sentenceCase(block.text)}
+          </h2>
+        </div>
+      );
+    case "list":
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          {block.items.map((runs, i) => (
+            <p key={i} className="rounded-xl bg-white px-3 py-2.5 text-[13.5px] leading-[1.35] text-ink-800">
+              <Runs runs={runs} />
+            </p>
+          ))}
         </div>
       );
     case "question":

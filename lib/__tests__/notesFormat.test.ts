@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseInline, plainText, toBlocks } from "../notesFormat";
+import { parseInline, plainText, sentenceCase, toBlocks } from "../notesFormat";
 
 describe("parseInline", () => {
   it("splits bold and italic runs", () => {
@@ -52,5 +52,25 @@ describe("toBlocks", () => {
   it("keeps the old heuristics for plain-text notes", () => {
     const blocks = toBlocks(["HOW WE KNOW", "Points:", "“A quote”", "A normal line"]);
     expect(blocks.map((b) => b.type)).toEqual(["heading", "heading", "quote", "paragraph"]);
+  });
+});
+
+describe("lists and headings", () => {
+  it("groups short lines under a heading into a list", () => {
+    const blocks = toBlocks(["**HOW WE KNOW**", "", "You keep score.", "", "You avoid them.", "", "You keep replaying it."]);
+    expect(blocks.map((b) => b.type)).toEqual(["heading", "list"]);
+    if (blocks[1].type === "list") expect(blocks[1].items).toHaveLength(3);
+  });
+
+  it("leaves two short lines as paragraphs", () => {
+    const blocks = toBlocks(["**HOW WE KNOW**", "You keep score.", "You avoid them."]);
+    expect(blocks.map((b) => b.type)).toEqual(["heading", "paragraph", "paragraph"]);
+  });
+
+  it("sentence-cases ALL CAPS headings but keeps I and God", () => {
+    expect(sentenceCase("HOW WE KNOW WE’RE OFFENDED")).toBe("How we know we’re offended");
+    expect(sentenceCase("HOW DO I KNOW I’VE FORGIVEN?")).toBe("How do I know I’ve forgiven?");
+    expect(sentenceCase("TRUST GOD")).toBe("Trust God");
+    expect(sentenceCase("Already mixed")).toBe("Already mixed");
   });
 });

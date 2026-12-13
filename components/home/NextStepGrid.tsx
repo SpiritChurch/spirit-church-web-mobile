@@ -2,11 +2,17 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import type { AppNextStep } from "@/lib/webflow";
 
+// Photos picked by Brad (12/13) that win over the Webflow Card Image.
+// Remove an entry to let Webflow's Card Image show again.
+const OVERRIDES: { match: RegExp; src: string }[] = [
+  { match: /said .*yes/i, src: "/images/legacy/hero.jpg" }, // hand raised in worship
+];
+
 // Real Spirit photos used when a next step has no Card Image in Webflow.
 // Set Card Image on the Mobile Next Steps item to replace these.
 const FALLBACKS: { match: RegExp; src: string }[] = [
   { match: /new here/i, src: "/images/legacy/new-here.jpg" },
-  { match: /yes/i, src: "/images/legacy/said-yes.jpg" },
+  { match: /yes/i, src: "/images/legacy/hero.jpg" },
   { match: /baptiz/i, src: "/images/next-steps/baptized.jpg" },
   { match: /dedicat/i, src: "/images/next-steps/dedication.jpg" },
   { match: /serve|team/i, src: "/images/next-steps/serve.jpg" },
@@ -14,7 +20,9 @@ const FALLBACKS: { match: RegExp; src: string }[] = [
 ];
 const ROTATION = ["/images/next-steps/friends.jpg", "/images/next-steps/serve.jpg", "/images/next-steps/prayer.jpg"];
 
-function photoFor(step: AppNextStep, i: number): string {
+export function photoFor(step: AppNextStep, i: number): string {
+  const override = OVERRIDES.find((o) => o.match.test(step.title));
+  if (override) return override.src;
   if (step.imageSrc) return step.imageSrc;
   return FALLBACKS.find((f) => f.match.test(step.title))?.src ?? ROTATION[i % ROTATION.length];
 }
