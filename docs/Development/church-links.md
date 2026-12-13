@@ -81,6 +81,7 @@ Run `npm test` to verify all unit tests pass.
 - `app/(tabs)/layout.tsx` adds a `.spirit-theme` marker when no campaign is on; `app/globals.css` maps the ink/brand classes to the dark Protea palette (same approach as `.campaign-theme`).
 - Next steps render as a 2-column photo grid (`components/home/NextStepGrid.tsx`) using Webflow Card Image, with real Spirit photo fallbacks in `public/images/next-steps/` matched by title. `NextStepCard` (color tiles) removed.
 - New Today's message card (`components/home/TodayMessageCard.tsx`) links to /notes.
+- Follow-up: first step is a big featured card. On Sundays `lib/next-step-order.ts` features New Here from 10 min before each service (9:00, 10:45) and I Said Yes from 20 min into the sermon (sermon starts 22 min in). Times are fixed in that file. Seasonal invite hero lives in `lib/invite-hero.ts`.
 
 ### Session 08 (2026-08-27) — CMS-controlled hero card scheduling
 
