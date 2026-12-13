@@ -2,18 +2,12 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { HeroBannerClient } from "@/components/home/HeroBannerClient";
 import { CarouselSection } from "@/components/home/CarouselSection";
 import { EventCard } from "@/components/home/EventCard";
-import { NextStepCard } from "@/components/home/NextStepCard";
+import { NextStepGrid } from "@/components/home/NextStepGrid";
+import { TodayMessageCard } from "@/components/home/TodayMessageCard";
 import { GroupCard } from "@/components/home/GroupCard";
 import { ViewAllCard } from "@/components/home/ViewAllCard";
 import { CampaignHome } from "@/components/home/campaign/CampaignHome";
-import { getActiveCampaign, getEvents, getGroups, getHeaderCards, getNextSteps } from "@/lib/webflow";
-
-const NEXT_STEP_COLORS = [
-  "#21332b", // brand-900
-  "#4c725e", // brand-500
-  "#84aa98", // brand-350
-  "#c6c5ab", // warm-300
-];
+import { getActiveCampaign, getEvents, getGroups, getHeaderCards, getLatestMessage, getNextSteps } from "@/lib/webflow";
 
 export default async function HomePage() {
   const [events, sliderCards, groups, nextSteps, campaign] = await Promise.all([
@@ -23,6 +17,8 @@ export default async function HomePage() {
     getNextSteps().catch(() => []),
     getActiveCampaign().catch(() => null),
   ]);
+  // Only the normal home shows the message card; it is cached with the notes page.
+  const message = campaign ? null : await getLatestMessage().catch(() => null);
 
   const moreSections = (
     <>
@@ -50,7 +46,7 @@ export default async function HomePage() {
         </CarouselSection>
       ) : (
         <div className="px-4 pt-6">
-          <p className="mb-3 text-[15px] font-bold text-ink-900">Join a group</p>
+          <p className="mb-3 text-[19px] font-bold text-ink-900">Join a group</p>
           <a
             href="https://www.spiritchurch.co/groups-finder"
             target="_blank"
@@ -85,16 +81,9 @@ export default async function HomePage() {
         fallback={defaultHero ?? { text: "Welcome to Spirit Church", href: "#" }}
       />
 
-      <CarouselSection title="Your next step">
-        {nextSteps.map((step, i) => (
-          <NextStepCard
-            key={step.id}
-            title={step.title}
-            href={step.href}
-            color={NEXT_STEP_COLORS[i % NEXT_STEP_COLORS.length]}
-          />
-        ))}
-      </CarouselSection>
+      <NextStepGrid steps={nextSteps} />
+
+      {message && <TodayMessageCard title={message.title} speaker={message.speaker} />}
 
       {moreSections}
     </div>

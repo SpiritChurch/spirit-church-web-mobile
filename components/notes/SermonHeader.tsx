@@ -15,10 +15,10 @@ export function SermonHeader({
 }: SermonHeaderProps) {
   return (
     <div className="px-4 pb-5 pt-6">
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-brand-500">
+      <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-500">
         {eyebrow}
       </p>
-      <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink-900">
+      <h1 className="text-[32px] font-black leading-[1.05] tracking-tight text-ink-900">
         {title}
       </h1>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">

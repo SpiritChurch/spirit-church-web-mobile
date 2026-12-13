@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { PlusCircle } from "lucide-react";
+import { toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
 
 interface InlineNoteChunkProps {
   lines: string[];
@@ -41,40 +42,10 @@ const handleBlur = () => {
 
   return (
     <div>
-      <div className="select-text space-y-2">
-        {lines.map((line, i) => {
-          if (line === "") return <div key={i} className="h-2" />;
-
-          if (line.startsWith("“") || line.startsWith('"')) {
-            return (
-              <p key={i} className="border-l-2 border-brand-300 pl-3 text-[14px] italic leading-relaxed text-ink-600">
-                {line}
-              </p>
-            );
-          }
-
-          if (line === line.toUpperCase() || line.endsWith(":")) {
-            return (
-              <p key={i} className="pt-1 text-[13px] font-bold text-ink-900">
-                {line}
-              </p>
-            );
-          }
-
-          if (line.startsWith("•") || line.startsWith("-") || /^\d+\./.test(line)) {
-            return (
-              <p key={i} className="pl-3 text-[14px] leading-relaxed text-ink-800">
-                {line}
-              </p>
-            );
-          }
-
-          return (
-            <p key={i} className="text-[14px] leading-relaxed text-ink-800">
-              {line}
-            </p>
-          );
-        })}
+      <div className="select-text space-y-3">
+        {toBlocks(lines).map((block, i) => (
+          <NoteBlockView key={i} block={block} />
+        ))}
       </div>
 
       <button
@@ -82,14 +53,14 @@ const handleBlur = () => {
         onClick={handleToggle}
         onMouseDown={() => { if (isOpen) discardRef.current = true; }}
         onTouchStart={() => { if (isOpen) discardRef.current = true; }}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-ink-300 py-2.5 text-[13px] font-semibold text-ink-700 transition-opacity active:opacity-60"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-ink-300 px-3.5 py-1.5 text-[12px] font-semibold text-ink-700 transition-opacity active:opacity-60"
       >
         <PlusCircle
           size={15}
           strokeWidth={1.75}
           className={`transition-transform duration-200 ${isOpen ? "rotate-45" : ""}`}
         />
-        {isOpen ? "Remove Note" : "Add Notes"}
+        {isOpen ? "Remove note" : "Add note"}
       </button>
 
       <div
@@ -109,4 +80,76 @@ const handleBlur = () => {
       </div>
     </div>
   );
+}
+
+function Runs({ runs, accent = false }: { runs: Run[]; accent?: boolean }) {
+  return (
+    <>
+      {runs.map((run, i) => {
+        let node: React.ReactNode = run.text;
+        if (run.italic) node = <em>{node}</em>;
+        if (run.bold) {
+          node = (
+            <strong className={`font-bold ${accent ? "text-brand-500" : "text-ink-900"}`}>{node}</strong>
+          );
+        }
+        return <span key={i}>{node}</span>;
+      })}
+    </>
+  );
+}
+
+function NoteBlockView({ block }: { block: NoteBlock }) {
+  switch (block.type) {
+    case "heading":
+      return (
+        <div className="pt-2">
+          <div className="mb-2 h-[3px] w-8 rounded-full bg-brand-500" />
+          <h2 className="text-[20px] font-black leading-tight tracking-[0.01em] text-ink-900">{block.text}</h2>
+        </div>
+      );
+    case "question":
+      return <h3 className="pt-1 text-[19px] font-bold leading-snug text-ink-900">{block.text}</h3>;
+    case "scripture":
+      return (
+        <figure className="rounded-2xl border border-ink-300 bg-white px-4 py-4">
+          <figcaption className="mb-2 text-[12px] font-bold uppercase tracking-[0.14em] text-brand-500">
+            {block.reference}
+            {block.translation && <span className="text-ink-600"> · {block.translation}</span>}
+          </figcaption>
+          <blockquote className="text-[17px] leading-[1.6] text-ink-800">
+            {block.verses.map((run, i) =>
+              run.bold && /^\d+$/.test(run.text.trim()) ? (
+                <sup key={i} className="mr-0.5 text-[11px] font-bold text-brand-500">
+                  {run.text.trim()}
+                </sup>
+              ) : (
+                <Runs key={i} runs={[run]} accent />
+              )
+            )}
+          </blockquote>
+        </figure>
+      );
+    case "numbered":
+      return (
+        <div className="flex items-start gap-3.5">
+          <span className="w-6 flex-shrink-0 text-[26px] font-black leading-none text-brand-500">{block.number}</span>
+          <p className="pt-0.5 text-[16px] leading-relaxed text-ink-800">
+            <Runs runs={block.runs} />
+          </p>
+        </div>
+      );
+    case "quote":
+      return (
+        <p className="border-l-2 border-brand-300 pl-3 text-[15px] italic leading-relaxed text-ink-600">
+          <Runs runs={block.runs} />
+        </p>
+      );
+    default:
+      return (
+        <p className="text-[16px] leading-relaxed text-ink-800">
+          <Runs runs={block.runs} accent />
+        </p>
+      );
+  }
 }

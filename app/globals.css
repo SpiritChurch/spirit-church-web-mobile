@@ -146,3 +146,41 @@ body:has(.campaign-theme) .bg-brand-600.text-white, body:has(.campaign-theme) .b
 body:has(.campaign-theme) textarea::placeholder, body:has(.campaign-theme) input::placeholder { color: #8f887c; }
 body:has(.campaign-theme) nav.fixed { background: #1a1919; border-top-color: #3a3737; }
 body:has(.campaign-theme) nav.fixed .text-ink-600 { color: #8f887c; }
+
+/* Spirit theme (Option A, Protea & Aloe, picked 2026-12-13). The everyday
+   dark look while no campaign is on; see app/(tabs)/layout.tsx. Same
+   overrides as the campaign theme, in Protea #4c725e and Aloe #84aa98. */
+body:has(.spirit-theme) { background: #171a19; color: #f3f8f5; }
+body:has(.spirit-theme) .text-ink-900 { color: #f3f8f5; }
+body:has(.spirit-theme) .text-ink-800 { color: #e3ebe7; }
+body:has(.spirit-theme) .text-ink-700 { color: #cbd6d1; }
+body:has(.spirit-theme) .text-ink-600 { color: #b5c2bc; }
+body:has(.spirit-theme) .text-ink-500 { color: #9daca5; }
+body:has(.spirit-theme) .text-ink-400 { color: #84948c; }
+body:has(.spirit-theme) .text-ink-300 { color: #4a5651; }
+body:has(.spirit-theme) .text-brand-700,
+body:has(.spirit-theme) .text-brand-600,
+body:has(.spirit-theme) .text-brand-500,
+body:has(.spirit-theme) .text-brand-400 { color: #84aa98; }
+body:has(.spirit-theme) .bg-white,
+body:has(.spirit-theme) .bg-ink-50,
+body:has(.spirit-theme) .bg-ink-100,
+body:has(.spirit-theme) .bg-brand-50 { background-color: #222826; }
+body:has(.spirit-theme) .bg-ink-200 { background-color: #1d2220; }
+body:has(.spirit-theme) .bg-background { background-color: #171a19; }
+body:has(.spirit-theme) .bg-ink-300 { background-color: #2e3733; }
+body:has(.spirit-theme) .bg-brand-500 { background-color: #84aa98; }
+body:has(.spirit-theme) .bg-brand-600 { background-color: #4c725e; }
+body:has(.spirit-theme) .border-ink-300,
+body:has(.spirit-theme) .border-ink-100 { border-color: #2e3733; }
+body:has(.spirit-theme) .border-brand-400 { border-color: #84aa98; }
+body:has(.spirit-theme) .border-brand-300 { border-color: #4c725e; }
+body:has(.spirit-theme) .ring-brand-200 { --tw-ring-color: #375f4c; }
+body:has(.spirit-theme) .hover\:bg-ink-50:hover { background-color: #2e3733; }
+body:has(.spirit-theme) textarea::placeholder, body:has(.spirit-theme) input::placeholder { color: #84948c; }
+body:has(.spirit-theme) nav.fixed { background: #111312; border-top-color: #2e3733; }
+body:has(.spirit-theme) nav.fixed .text-ink-600 { color: #84948c; }
+
+/* Campaign theme: accents added with Option A. */
+body:has(.campaign-theme) .bg-brand-500 { background-color: #d1ae62; }
+body:has(.campaign-theme) .bg-background { background-color: #1e1d1d; }

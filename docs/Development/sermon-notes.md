@@ -49,6 +49,15 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 
 ## Recent Sessions
 
+### Session 14 (2026-12-13) — Formatted notes (Option A, Protea & Aloe)
+
+**Goal:** Notes rendered flat because the Google Doc was fetched as plain text. Keep the Doc's bold text and give headings, scripture and numbered points real styles.
+
+- `lib/webflow.ts` `fetchGoogleDocLines` now tries `export?format=md` first, then falls back to `format=txt`.
+- New `lib/notesFormat.ts` parses Markdown runs and classifies lines: scripture (`**Book 1:2 (NIV) - 2** text`) → card with reference label and superscript verse numbers; bold ALL CAPS line → heading; other all-bold line → question; `**1:** text` → numbered point; bold words → accent color. Plain-text lines (old saved notes) keep the old heuristics. Tests in `lib/__tests__/notesFormat.test.ts`.
+- Shared/copied notes use `plainText()` so no `**` shows up.
+- Outline no longer sits in one white card; Add note is a small pill.
+
 ### Session 13 (2026-08-16) — Sermon notes history: localStorage persistence + Past Messages
 
 **Goal/Problem:** Notes were backed by `sessionStorage`, so they were wiped on browser close and there was no way to revisit notes from a previous week's message — only the single current message's notes existed at any time.
@@ -133,17 +142,4 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 **Status:** Awaiting device testing
 
 ---
-
-### Session 09 (2026-06-06) — Remove savedNote inline display from outline
-
-**Goal/Problem:** Saved chunk notes were being rendered as a left-bordered block between the outline text and the "Remove Note" button, duplicating the content visibly in the outline while the accordion was open.
-
-**Solution:**
-- Removed the `savedNote` render block from `InlineNoteChunk` — the `savedNote` prop is still received (needed for share/copy output) but no longer displayed in the outline UI.
-
-**Files Modified:**
-- `components/notes/InlineNoteChunk.tsx` — removed `{savedNote.trim() && <div>...</div>}` block
-
-**Status:** Awaiting device testing
-
 

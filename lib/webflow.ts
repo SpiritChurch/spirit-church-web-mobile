@@ -426,16 +426,27 @@ export async function getActiveCampaign(now: Date = new Date()): Promise<AppCamp
   return pickActiveCampaign(campaigns, now);
 }
 
+/**
+ * Fetches the notes Google Doc as Markdown so bold / italic text survives
+ * (see lib/notesFormat.ts). Falls back to plain text if the Markdown export
+ * fails. The Doc must be shared "anyone with the link can view".
+ */
 async function fetchGoogleDocLines(docUrl: string): Promise<string[]> {
   const match = docUrl.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
   if (!match) return [];
-  const exportUrl = `https://docs.google.com/document/d/${match[1]}/export?format=txt`;
-  try {
-    const res = await fetch(exportUrl, { next: { revalidate: 300 } });
-    if (!res.ok) return [];
-    const text = await res.text();
-    return text.split("\n").map((line) => line.trimEnd());
-  } catch {
-    return [];
+  for (const format of ["md", "txt"]) {
+    const exportUrl = `https://docs.google.com/document/d/${match[1]}/export?format=${format}`;
+    try {
+      const res = await fetch(exportUrl, { next: { revalidate: 300 } });
+      if (!res.ok) continue;
+      const type = res.headers.get("content-type") ?? "";
+      if (type.includes("text/html")) continue; // a sign-in page, not the doc
+      const text = (await res.text()).replace(/^\uFEFF/, "");
+      if (!text.trim()) continue;
+      return text.split(/\r?\n/).map((line) => line.trimEnd());
+    } catch {
+      // try the next format
+    }
   }
+  return [];
 }

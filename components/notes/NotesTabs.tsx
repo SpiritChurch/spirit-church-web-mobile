@@ -12,7 +12,7 @@ export function NotesTabs() {
       <Link
         href="/notes"
         className={`flex-1 rounded-full py-2 text-center text-[13px] font-semibold transition-colors ${
-          !isPast ? "bg-white text-ink-900 shadow-sm" : "text-ink-600"
+          !isPast ? "bg-brand-600 text-white shadow-sm" : "text-ink-600"
         }`}
       >
         Today&apos;s Message
@@ -20,7 +20,7 @@ export function NotesTabs() {
       <Link
         href="/notes/past"
         className={`flex-1 rounded-full py-2 text-center text-[13px] font-semibold transition-colors ${
-          isPast ? "bg-white text-ink-900 shadow-sm" : "text-ink-600"
+          isPast ? "bg-brand-600 text-white shadow-sm" : "text-ink-600"
         }`}
       >
         Past Messages

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Share2, Copy, Check, Mail } from "lucide-react";
+import { plainText } from "@/lib/notesFormat";
 
 interface NoteEditorProps {
   notes: string;
@@ -33,7 +34,7 @@ export function NoteEditor({
 
   const interleavedOutline = outlineChunks
     .map((chunk, i) => {
-      const chunkText = chunk.filter(Boolean).join("\n");
+      const chunkText = chunk.map(plainText).filter(Boolean).join("\n");
       const note = chunkNotes[i]?.trim();
       return note ? `${chunkText}\n\n> ${note}` : chunkText;
     })

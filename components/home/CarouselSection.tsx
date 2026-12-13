@@ -11,7 +11,7 @@ export function CarouselSection({ title, href = "#", children }: CarouselSection
     <section className="mt-7">
       {/* Section header — px-4 sets the baseline alignment */}
       <div className="mb-3 flex items-center justify-between px-4">
-        <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>
+        <h2 className="text-[19px] font-bold text-ink-900">{title}</h2>
         <a
           href={href}
           className="flex items-center gap-0.5 text-[13px] font-medium text-ink-600 active:opacity-70"
