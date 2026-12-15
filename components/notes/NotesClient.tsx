@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import { SermonOutline } from "./SermonOutline";
 import { NoteEditor } from "./NoteEditor";
 import { FloatingNoteButton } from "./FloatingNoteButton";
 import { MyNotesModal } from "./MyNotesModal";
+import { MySpiritSyncCard, type SyncStatus } from "./MySpiritSyncCard";
 import { getNotes, saveNotes, deleteNotes } from "@/lib/notesStorage";
+import { useMySpirit } from "@/lib/useMySpirit";
+import { forgetAccount } from "@/lib/mySpirit";
+import { pullMessage, pushMessage, uploadUnsynced, type SyncOutcome } from "@/lib/notesSync";
 
 interface NotesClientProps {
   messageId: string;
@@ -15,6 +19,11 @@ interface NotesClientProps {
   date: string;
   outlineLines: string[];
 }
+
+/** Wait this long after the last keystroke before saving to MySpirit. */
+const PUSH_DELAY_MS = 1500;
+
+let uploadedThisLoad = false;
 
 function chunkLines(lines: string[]): string[][] {
   const chunks: string[][] = [];
@@ -36,9 +45,41 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
   const [chunkNotes, setChunkNotes] = useState<string[]>([]);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const pendingToastRef = useRef(false);
   const skipNextWriteRef = useRef(false);
+  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const account = useMySpirit();
+  const signedIn = account.status === "signed-in";
+  // Read through refs in the save effect so signing in never counts as an edit (an edit
+  // stamps a new updatedAt, which would beat a newer copy saved from another phone).
+  const signedInRef = useRef(signedIn);
 
+  const applyOutcome = useCallback((outcome: SyncOutcome) => {
+    if (outcome === "signed-out") {
+      // The MySpirit login ran out while the page was open. Notes stay on this phone.
+      forgetAccount();
+      setSyncStatus("error");
+      return;
+    }
+    setSyncStatus(outcome === "saved" ? "saved" : "error");
+  }, []);
+
+  const flushPush = useCallback(async () => {
+    if (pushTimerRef.current) {
+      clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+    setSyncStatus("saving");
+    applyOutcome(await pushMessage(messageId));
+  }, [messageId, applyOutcome]);
+  const flushPushRef = useRef(flushPush);
+  useEffect(() => {
+    signedInRef.current = signedIn;
+    flushPushRef.current = flushPush;
+  }, [signedIn, flushPush]);
+
+  // Load this phone's copy first so the page works offline and without signing in.
   useEffect(() => {
     const record = getNotes(messageId);
     if (record) {
@@ -51,6 +92,36 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
     skipNextWriteRef.current = true;
     setIsHydrated(true);
   }, [messageId]);
+
+  // Once we know someone is signed in: send anything taken before sign-in or offline, then
+  // bring this message up to date (another phone may have a newer copy).
+  useEffect(() => {
+    if (!isHydrated || !signedIn) return;
+    let live = true;
+    (async () => {
+      setSyncStatus("saving");
+      try {
+        if (!uploadedThisLoad) {
+          uploadedThisLoad = true;
+          const up = await uploadUnsynced();
+          if (up === "signed-out") return applyOutcome(up);
+        }
+        const newer = await pullMessage(messageId);
+        if (!live) return;
+        if (newer) {
+          skipNextWriteRef.current = true;
+          setFreeNotes(newer.freeNotes);
+          setChunkNotes(newer.chunkNotes);
+        }
+        setSyncStatus("saved");
+      } catch {
+        if (live) setSyncStatus("error");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [isHydrated, signedIn, messageId, applyOutcome]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -77,9 +148,29 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
       pendingToastRef.current = false;
       toast.success("Notes saved");
     }
+    if (signedInRef.current) {
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = setTimeout(() => void flushPushRef.current(), PUSH_DELAY_MS);
+    }
   }, [freeNotes, chunkNotes, isHydrated, messageId, sermonTitle, speaker, date, outlineLines]);
 
+  // Don't lose the last few keystrokes when the person locks the phone or leaves the page.
+  useEffect(() => {
+    if (!signedIn) return;
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && pushTimerRef.current) void flushPush();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+      if (pushTimerRef.current) void flushPush();
+    };
+  }, [signedIn, flushPush]);
+
   const chunks = chunkLines(outlineLines);
+  const hasNotes = freeNotes.trim() !== "" || chunkNotes.some((c) => c?.trim());
 
   const appendNote = (text: string, chunkIndex: number) => {
     pendingToastRef.current = true;
@@ -94,6 +185,7 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
 
   return (
     <>
+      <MySpiritSyncCard account={account} syncStatus={syncStatus} hasNotes={hasNotes} />
       <SermonOutline chunks={chunks} chunkNotes={chunkNotes} onSaveNote={appendNote} />
       <NoteEditor
         notes={freeNotes}

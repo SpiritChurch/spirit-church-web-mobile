@@ -20,6 +20,8 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 | `components/notes/NotesTabs.tsx` | "Today's Message" / "Past Messages" pill tab bar, active state driven by `usePathname()` |
 | `components/notes/PastMessagesList.tsx` | Lists all saved-notes records (excluding the current message), tap to view, trash icon to delete; empty state when none exist |
 | `lib/notesStorage.ts` | localStorage read/write/list/delete helpers, keyed `sermon-notes:{messageId}` |
+| `lib/notesSync.ts` | Keeps localStorage and the person's MySpirit profile in step (push, pull, first-sign-in upload, delete everywhere, merged Past Messages list). See `docs/Development/auth.md` |
+| `components/notes/MySpiritSyncCard.tsx` | Sign-in invitation or "Saved to MySpirit" status above the notes |
 | `app/(tabs)/notes/past/page.tsx` | Server page — renders `NotesTabs` + `PastMessagesList` |
 | `app/(tabs)/notes/past/[id]/page.tsx` | Client page — loads a saved record by id from `lib/notesStorage.ts`, renders `SermonHeader` (Past Message eyebrow) + `NotesClient`, redirects to `/notes/past` if the id isn't found |
 | `components/nav/BottomNav.tsx` | Fixed bottom nav (will-change-transform applied for scroll stability) |
@@ -48,6 +50,21 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - Logic runs server-side in `getLatestMessage()` — compute the most recent Sunday-at-6AM window, fetch the item whose date matches
 
 ## Recent Sessions
+
+### Session 15 (2026-12-15) — Notes save to MySpirit when signed in (OW-1334)
+
+**Goal:** Notes lived only in the phone's browser storage: lost on a new phone or a cleared browser, and Safari can clear storage for a site not opened in 7 days (a Sunday-to-Sunday gap). Save them to the signed-in person's MySpirit (Rock) profile instead, the way the Daily Bible journal and highlights already work.
+
+- New `lib/mySpirit.ts`, `lib/useMySpirit.ts`, `lib/notesSync.ts`, `components/notes/MySpiritSyncCard.tsx` (details in `docs/Development/auth.md`).
+- `NotesClient`: localStorage is still written first on every change (offline-safe). When signed in, it uploads anything taken before sign-in or offline (once per page load), pulls this message (another phone's newer copy wins), and saves to MySpirit 1.5 s after the last change, and right away when the phone locks or the page closes. Signing in never counts as an edit, so it can't overwrite a newer copy from another phone.
+- `PastMessagesList`: signed in, lists this phone's notes and MySpirit's together; delete asks first and removes from both.
+- `/notes/past/[id]`: a message saved only in MySpirit (taken on another phone) loads from there.
+- Rock stores one private note per person per message holding the whole record (outline included, so past messages render exactly as they were taken) and keeps whichever copy has the later `updatedAt`. The first save of a message records one "Took Notes" interaction for the Church Health dashboard.
+- Tests: `lib/__tests__/notesSync.test.ts` (fake Rock: push once, newer wins both ways, delete when emptied, 401, first-sign-in upload, merged list, UTF-16LE encoding). Also run once against live Rock from app.spiritchurch.co in a browser (save, newer copy from another device, list, delete; test data removed).
+
+**Not testable on previews:** Vercel preview URLs aren't in Rock's CORS list, so previews always show the signed-out card. Test sign-in on app.spiritchurch.co after merge.
+
+---
 
 ### Session 14 (2026-12-13) — Formatted notes (Option A, Protea & Aloe)
 
