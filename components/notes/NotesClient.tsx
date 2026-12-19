@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import { SermonOutline } from "./SermonOutline";
 import { NoteEditor } from "./NoteEditor";
@@ -8,6 +8,7 @@ import { FloatingNoteButton } from "./FloatingNoteButton";
 import { MyNotesModal } from "./MyNotesModal";
 import { MySpiritSyncCard, type SyncStatus } from "./MySpiritSyncCard";
 import { getNotes, saveNotes, deleteNotes } from "@/lib/notesStorage";
+import { hasText, notesSignature, withChunkNote } from "@/lib/chunkNotes";
 import { useMySpirit } from "@/lib/useMySpirit";
 import { forgetAccount } from "@/lib/mySpirit";
 import { pullMessage, pushMessage, uploadUnsynced, type SyncOutcome } from "@/lib/notesSync";
@@ -46,8 +47,10 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
-  const pendingToastRef = useRef(false);
-  const skipNextWriteRef = useRef(false);
+  // The notes as this phone last saved or loaded them. Only a real edit is written: a write
+  // stamps a new updatedAt, and the copy with the latest stamp wins everywhere, so showing
+  // the page again (new props, signing in) must never count as one.
+  const savedSignatureRef = useRef(notesSignature("", []));
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const account = useMySpirit();
   const signedIn = account.status === "signed-in";
@@ -79,17 +82,16 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
     flushPushRef.current = flushPush;
   }, [signedIn, flushPush]);
 
-  // Load this phone's copy first so the page works offline and without signing in.
-  useEffect(() => {
+  // Load this phone's copy first so the page works offline and without signing in. Before
+  // the first paint where it can be, so saved notes are in their boxes from the start
+  // instead of popping in a frame later.
+  useLayoutEffect(() => {
     const record = getNotes(messageId);
-    if (record) {
-      setFreeNotes(record.freeNotes);
-      setChunkNotes(record.chunkNotes);
-    } else {
-      setFreeNotes("");
-      setChunkNotes([]);
-    }
-    skipNextWriteRef.current = true;
+    const free = record?.freeNotes ?? "";
+    const chunks = record?.chunkNotes ?? [];
+    savedSignatureRef.current = notesSignature(free, chunks);
+    setFreeNotes(free);
+    setChunkNotes(chunks);
     setIsHydrated(true);
   }, [messageId]);
 
@@ -109,9 +111,9 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
         const newer = await pullMessage(messageId);
         if (!live) return;
         if (newer) {
-          skipNextWriteRef.current = true;
-          setFreeNotes(newer.freeNotes);
-          setChunkNotes(newer.chunkNotes);
+          savedSignatureRef.current = notesSignature(newer.freeNotes, newer.chunkNotes);
+          setFreeNotes(newer.freeNotes ?? "");
+          setChunkNotes(newer.chunkNotes ?? []);
         }
         setSyncStatus("saved");
       } catch {
@@ -125,11 +127,10 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
 
   useEffect(() => {
     if (!isHydrated) return;
-    if (skipNextWriteRef.current) {
-      skipNextWriteRef.current = false;
-      return;
-    }
-    const hasContent = freeNotes.trim() !== "" || chunkNotes.some((c) => c?.trim());
+    const signature = notesSignature(freeNotes, chunkNotes);
+    if (signature === savedSignatureRef.current) return;
+    savedSignatureRef.current = signature;
+    const hasContent = freeNotes.trim() !== "" || chunkNotes.some(hasText);
     if (hasContent) {
       saveNotes({
         messageId,
@@ -143,10 +144,6 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
       });
     } else {
       deleteNotes(messageId);
-    }
-    if (pendingToastRef.current) {
-      pendingToastRef.current = false;
-      toast.success("Notes saved");
     }
     if (signedInRef.current) {
       if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
@@ -169,24 +166,42 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
     };
   }, [signedIn, flushPush]);
 
-  const chunks = chunkLines(outlineLines);
-  const hasNotes = freeNotes.trim() !== "" || chunkNotes.some((c) => c?.trim());
+  const chunks = useMemo(() => chunkLines(outlineLines), [outlineLines]);
+  const hasNotes = freeNotes.trim() !== "" || chunkNotes.some(hasText);
 
-  const appendNote = (text: string, chunkIndex: number) => {
-    pendingToastRef.current = true;
-    setChunkNotes((prev) => {
-      const next = [...prev];
-      next[chunkIndex] = prev[chunkIndex]?.trim()
-        ? `${prev[chunkIndex]}\n${text}`
-        : text;
-      return next;
+  // A section's box is its note: each keystroke replaces that section's note (the save
+  // effect above writes it to this phone at once and to MySpirit a moment later), so a
+  // note is never lost by leaving the page with the box still open.
+  const changeChunkNote = useCallback((text: string, chunkIndex: number) => {
+    setChunkNotes((prev) => withChunkNote(prev, chunkIndex, text));
+  }, []);
+
+  const noteCommitted = useCallback(() => {
+    toast.success("Notes saved");
+  }, []);
+
+  const removeChunkNote = useCallback((text: string, chunkIndex: number) => {
+    setChunkNotes((prev) => withChunkNote(prev, chunkIndex, ""));
+    if (!hasText(text)) return;
+    toast("Note removed", {
+      duration: 6000,
+      action: {
+        label: "Undo",
+        onClick: () => setChunkNotes((prev) => withChunkNote(prev, chunkIndex, text)),
+      },
     });
-  };
+  }, []);
 
   return (
     <>
       <MySpiritSyncCard account={account} syncStatus={syncStatus} hasNotes={hasNotes} />
-      <SermonOutline chunks={chunks} chunkNotes={chunkNotes} onSaveNote={appendNote} />
+      <SermonOutline
+        chunks={chunks}
+        chunkNotes={chunkNotes}
+        onChangeNote={changeChunkNote}
+        onCommitNote={noteCommitted}
+        onRemoveNote={removeChunkNote}
+      />
       <NoteEditor
         notes={freeNotes}
         onNotesChange={setFreeNotes}

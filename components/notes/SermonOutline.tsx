@@ -5,10 +5,18 @@ import { InlineNoteChunk } from "./InlineNoteChunk";
 interface SermonOutlineProps {
   chunks: string[][];
   chunkNotes: string[];
-  onSaveNote: (text: string, chunkIndex: number) => void;
+  onChangeNote: (text: string, chunkIndex: number) => void;
+  onCommitNote: () => void;
+  onRemoveNote: (text: string, chunkIndex: number) => void;
 }
 
-export function SermonOutline({ chunks, chunkNotes, onSaveNote }: SermonOutlineProps) {
+export function SermonOutline({
+  chunks,
+  chunkNotes,
+  onChangeNote,
+  onCommitNote,
+  onRemoveNote,
+}: SermonOutlineProps) {
   return (
     <div className="px-4 pb-2">
       <div className="space-y-0">
@@ -18,7 +26,9 @@ export function SermonOutline({ chunks, chunkNotes, onSaveNote }: SermonOutlineP
               lines={chunk}
               chunkIndex={i}
               savedNote={chunkNotes[i] ?? ""}
-              onSaveNote={onSaveNote}
+              onChangeNote={onChangeNote}
+              onCommitNote={onCommitNote}
+              onRemoveNote={onRemoveNote}
             />
             {i < chunks.length - 1 && (
               <div className="h-6" />

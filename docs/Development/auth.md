@@ -10,7 +10,7 @@ The app has no login of its own. People sign in to **MySpirit** (Rock RMS at `my
 - Rock only answers this origin because `https://app.spiritchurch.co` is in Rock's **REST CORS Domains (Advanced)** list (Defined Type 46). Vercel preview URLs and localhost are **not** in that list, so signed-in sync can only be tested on app.spiritchurch.co. Everything else falls back to "Saved on this phone".
 - The Rock login cookie belongs to `my.spiritchurch.co`. app.spiritchurch.co is the same site (spiritchurch.co), so the browser sends it. A sign-in on rms.spiritchurch.co (staff) is a different login and doesn't count.
 - Signed out, Rock answers **401**. `lib/mySpirit.ts` turns that into "signed-out".
-- Sign in: `https://my.spiritchurch.co/Login?returnurl=<this page>` (`signInUrl()`), Rock sends the person back afterwards.
+- Sign in: `https://my.spiritchurch.co/Login?returnurl=<this page>` (`signInUrl()`), Rock sends the person back afterwards. Rock (19.8) only does that for hosts it trusts: its own, the Organization Website (`www.spiritchurch.co`) and the hosts in the External Website site's **Allowed Redirect Domain(s)** (Site 3 in Rock, Admin Tools > CMS Configuration > Websites). `app.spiritchurch.co` was added there on 2026-12-19. Without it Rock ignores the return address and lands on `/MyProfile`. To check without signing in: load `/Login?returnurl=<address>` and read `redirectUrl` in the page source.
 
 ## Key files
 
