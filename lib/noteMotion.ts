@@ -1,13 +1,22 @@
 /**
  * Motion helpers for the Add note box (InlineNoteChunk).
  *
- * The hard part on iPhone is the keyboard: Safari only opens it when a text
- * box is focused inside the tap itself, and it then scrolls the page on its
- * own. If the box is still growing at that moment, the two motions fight.
- * So the tap focuses a tiny stand-in field placed where the note box will
- * be (the keyboard starts sliding up right away, and Safari scrolls to the
- * right spot), the box springs open, and focus moves to the real box once
- * it has room. The keyboard stays up through the hand-off.
+ * The rule that everything here follows: on iPhone, the page scroll that
+ * brings a text box above the keyboard belongs to Safari. Safari does it by
+ * itself, in step with the keyboard, when a box is focused inside a tap and
+ * three things are true at that moment:
+ *
+ *   1. the box is already at its final size and place,
+ *   2. the box is not see-through (no opacity fade on it or its parents),
+ *   3. focus() is called without preventScroll.
+ *
+ * Break any of them and Safari skips its scroll, and a scroll done from
+ * script afterwards fights the keyboard and bounces. So the box is laid out
+ * at full size at once, and the opening animation is drawn only with things
+ * Safari's scroll doesn't look at: the content below glides down with a
+ * transform, and two page-colored layers lying on top of the box (not around
+ * it) uncover it: one slides down in step with the content below, so the box
+ * is unveiled from the top exactly as room opens for it, and one fades out.
  */
 
 export const prefersReducedMotion = () =>
@@ -50,94 +59,89 @@ export function springEasing(): string {
 }
 
 export const SPRING_MS = 520;
+export const COVER_MS = 260;
+export const COVER_EASING = "cubic-bezier(0.2, 0, 0, 1)";
 export const CLOSE_MS = 300;
 export const CLOSE_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 /**
- * Focus a stand-in field over the spot where the box will open, so the keyboard opens inside the tap.
- * If the person starts typing before the hand-off, onType fires right away
- * so the real box can take over without losing a letter.
+ * Everything on the page that sits after `el` and so moves when `el` changes
+ * height: its later siblings, its parent's later siblings, and so on up.
+ * Fixed bars don't move with the page, so they're left out. Stops once it is
+ * well below the screen; what is further down is never seen moving.
  */
-export function openKeyboardAt(
-  box: { top: number; left: number; width: number; height: number },
-  onType: (text: string) => void,
-): { take: () => string; remove: () => void } {
-  const proxy = document.createElement("input");
-  proxy.type = "text";
-  proxy.setAttribute("aria-hidden", "true");
-  proxy.tabIndex = -1;
-  Object.assign(proxy.style, {
-    position: "absolute",
-    top: `${box.top}px`,
-    left: `${box.left}px`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
-    caretColor: "transparent",
-    opacity: "0",
-    fontSize: "16px", // under 16px, iPhone zooms the page
-    border: "0",
-    padding: "0",
-    pointerEvents: "none",
-  } satisfies Partial<CSSStyleDeclaration>);
-  proxy.addEventListener("input", () => onType(proxy.value), { once: true });
-  document.body.appendChild(proxy);
-  proxy.focus();
-  return {
-    take: () => {
-      const text = proxy.value;
-      proxy.value = "";
-      return text;
-    },
-    remove: () => proxy.remove(),
-  };
+export function followersOf(el: HTMLElement): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  const limit = window.innerHeight * 2.5;
+  for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
+    for (let sib = node.nextElementSibling; sib; sib = sib.nextElementSibling) {
+      if (!(sib instanceof HTMLElement)) continue;
+      if (sib.getClientRects().length === 0) continue; // scripts, hidden things
+      if (getComputedStyle(sib).position === "fixed") continue;
+      if (sib.getBoundingClientRect().top > limit) return out;
+      out.push(sib);
+    }
+  }
+  return out;
+}
+
+/** How far a gliding element is from its resting place right now, in px. */
+export function currentShift(el: HTMLElement | undefined): number {
+  if (!el) return 0;
+  const t = getComputedStyle(el).transform;
+  return t && t !== "none" ? new DOMMatrixReadOnly(t).m42 : 0;
+}
+
+/** Glide elements from `fromY` px away back to where the layout has them. */
+export function glideHome(els: HTMLElement[], fromY: number): Animation[] {
+  if (!fromY) return [];
+  const easing = springEasing();
+  return els.map((el) =>
+    el.animate([{ transform: `translateY(${fromY}px)` }, { transform: "translateY(0)" }], {
+      duration: SPRING_MS,
+      easing,
+    }),
+  );
 }
 
 /**
- * Glide the page so `el` sits fully above the keyboard, with some breathing
- * room. Uses the visual viewport, which shrinks while the keyboard is up.
+ * Slide the page-colored wipe down off the box, in step with glideHome().
+ * `hiddenFrom` is how much of the box is already showing, `full` its height.
  */
-export function revealAboveKeyboard(el: HTMLElement, margin = 24) {
-  const vv = window.visualViewport;
-  const rect = el.getBoundingClientRect();
-  const visibleTop = vv ? vv.offsetTop : 0;
-  const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-  let delta = 0;
-  if (rect.bottom + margin > visibleBottom) delta = rect.bottom + margin - visibleBottom;
-  else if (rect.top - margin < visibleTop) delta = rect.top - margin - visibleTop;
-  if (Math.abs(delta) < 2) return;
-  window.scrollBy({ top: delta, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+export function wipeDown(wipe: HTMLElement, hiddenFrom: number, full: number): Animation {
+  return wipe.animate(
+    [{ transform: `translateY(${hiddenFrom}px)` }, { transform: `translateY(${full}px)` }],
+    { duration: SPRING_MS, easing: springEasing() },
+  );
 }
 
 /**
- * Room to leave under the box. In Safari, the floating address pill sits on
- * top of the page just above the keyboard, so leave space for it too. A
- * home-screen install has no pill.
+ * Safety net, not the main path. Once the keyboard has settled, if the box
+ * is still partly hidden, center it in the space above the keyboard with one
+ * scroll. It looks once (twice if the keyboard is late) and then stops for
+ * good: a check that keeps re-running is what made the page bounce before.
+ * Returns a function that cancels it.
  */
-function bottomMargin() {
-  const standalone =
-    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
-    window.matchMedia?.("(display-mode: standalone)").matches;
-  return standalone ? 24 : 72;
-}
-
-/**
- * Keep `el` fully in view while the keyboard slides up and settles. iPhone
- * reports the keyboard's size in steps, so this re-checks each time the
- * visible area changes, for a short while, instead of guessing a delay.
- */
-export function followKeyboard(el: HTMLElement, forMs = 1400) {
-  const vv = window.visualViewport;
+export function revealOnceIfHidden(el: HTMLElement): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const check = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => revealAboveKeyboard(el, bottomMargin()), 60);
+  const look = (attempt: number) => {
+    if (document.activeElement !== el) return;
+    const vv = window.visualViewport;
+    // No keyboard reported (desktop, or the phone hasn't said yet).
+    if (!vv || window.innerHeight - vv.height < 120) {
+      if (attempt === 0) timer = setTimeout(() => look(1), 700);
+      return;
+    }
+    const top = vv.offsetTop;
+    const bottom = vv.offsetTop + vv.height;
+    const r = el.getBoundingClientRect();
+    const pad = 12;
+    if (r.top >= top + pad && r.bottom <= bottom - pad) return;
+    window.scrollBy({
+      top: (r.top + r.bottom) / 2 - (top + bottom) / 2,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
   };
-  check();
-  if (!vv) return;
-  vv.addEventListener("resize", check);
-  vv.addEventListener("scroll", check);
-  setTimeout(() => {
-    vv.removeEventListener("resize", check);
-    vv.removeEventListener("scroll", check);
-  }, forMs);
+  timer = setTimeout(() => look(0), 1000);
+  return () => clearTimeout(timer);
 }

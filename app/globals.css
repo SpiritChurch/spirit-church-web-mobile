@@ -216,7 +216,3 @@ html.keyboard-open .floating-note-btn {
 @media (prefers-reduced-motion: reduce) {
   nav.fixed, .floating-note-btn { transition: none; }
 }
-
-/* While typing, leave room below the last box so it can always scroll up
-   clear of the keyboard, even at the bottom of the page. */
-html.keyboard-open body { padding-bottom: 50vh; }

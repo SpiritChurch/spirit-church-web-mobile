@@ -7,11 +7,14 @@ import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFor
 import {
   CLOSE_EASING,
   CLOSE_MS,
-  SPRING_MS,
-  openKeyboardAt,
+  COVER_EASING,
+  COVER_MS,
+  currentShift,
+  followersOf,
+  glideHome,
   prefersReducedMotion,
-  followKeyboard,
-  springEasing,
+  revealOnceIfHidden,
+  wipeDown,
 } from "@/lib/noteMotion";
 
 interface InlineNoteChunkProps {
@@ -25,110 +28,97 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
+  const wipeRef = useRef<HTMLDivElement>(null);
   const discardRef = useRef(false);
   const lastSavedRef = useRef("");
   const animsRef = useRef<Animation[]>([]);
-  const cleanupRef = useRef<(() => void) | null>(null);
+  const glidingRef = useRef<HTMLElement | undefined>(undefined);
+  const cancelRevealRef = useRef<(() => void) | null>(null);
 
   // Stop anything still running if the chunk goes away mid-animation.
   useEffect(
     () => () => {
       animsRef.current.forEach((a) => a.cancel());
-      cleanupRef.current?.();
+      cancelRevealRef.current?.();
     },
     [],
   );
 
-  /** Current height of the shell, so a reversed tap starts where it is. */
-  const currentHeight = () => shellRef.current?.getBoundingClientRect().height ?? 0;
-
   const stopRunning = () => {
     animsRef.current.forEach((a) => a.cancel());
     animsRef.current = [];
+    glidingRef.current = undefined;
+    cancelRevealRef.current?.();
+    cancelRevealRef.current = null;
   };
 
+  /**
+   * Open. See lib/noteMotion.ts for why it is built this way: the box goes
+   * to full size and takes focus in the same instant, inside the tap, so
+   * iPhone raises the keyboard and scrolls the box into view as one motion
+   * of its own. Nothing here scrolls the page.
+   */
   const open = () => {
     const shell = shellRef.current;
     const card = cardRef.current;
+    const veil = veilRef.current;
+    const wipe = wipeRef.current;
     const input = inputRef.current;
-    const button = buttonRef.current;
-    if (!shell || !card || !input || !button) return;
+    if (!shell || !card || !veil || !wipe || !input) return;
 
-    const from = currentHeight();
+    // Where the box ends on screen right now (it may be mid-close), and how
+    // much of it is showing, so a quick re-tap carries on from there.
+    const wasClosed = shell.hidden;
+    if (wasClosed) {
+      shell.hidden = false;
+      shell.style.height = "0px";
+    }
+    const before = shell.getBoundingClientRect().bottom;
+    const showing = wasClosed ? 0 : Number(getComputedStyle(card).opacity);
     stopRunning();
 
-    // Measure the open size first (all synchronous, still inside the tap).
+    // 1. Full size and focused, all inside the tap. The box itself is never
+    //    faded or moved, or iPhone would skip its scroll.
     flushSync(() => setIsOpen(true));
-    shell.hidden = false;
     shell.style.height = "auto";
-    const to = shell.getBoundingClientRect().height;
-    shell.style.height = `${from}px`;
+    input.focus();
+    cancelRevealRef.current = revealOnceIfHidden(input);
 
-    // 1. Start the keyboard with a stand-in the exact size and place of the
-    //    open box, so iPhone scrolls once, to the right spot, while it opens.
-    const r = button.getBoundingClientRect();
-    cleanupRef.current?.();
-    let handedOff = false;
-    const proxy = openKeyboardAt(
-      { top: r.bottom + window.scrollY, left: shell.getBoundingClientRect().left, width: shell.offsetWidth, height: to },
-      () => handOff(),
-    );
-    cleanupRef.current = proxy.remove;
+    if (prefersReducedMotion()) return;
 
-    function handOff() {
-      if (handedOff) return;
-      handedOff = true;
-      // Anything typed into the stand-in carries over to the real box.
-      const typed = proxy.take();
-      if (typed) setInputValue((v) => v + typed);
-      input!.focus({ preventScroll: true });
-      proxy.remove();
-      cleanupRef.current = null;
-      followKeyboard(card!);
-    }
-
-    if (prefersReducedMotion()) {
-      handOff();
-      return;
-    }
-
-    // 2. The box springs open; everything below glides down with it.
-    const ease = springEasing();
-    shell.style.height = `${from}px`;
-    const grow = shell.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-      duration: SPRING_MS,
-      easing: ease,
+    // 2. What sits below was just pushed down by the layout. Put it back
+    //    where it was and let it glide to its new place.
+    const box = shell.getBoundingClientRect();
+    const pushed = box.bottom - before;
+    const followers = followersOf(shell);
+    glidingRef.current = followers[0];
+    // 3. The box is uncovered from the top as that room opens, and fades in.
+    const fadeIn = veil.animate([{ opacity: 1 - showing }, { opacity: 0 }], {
+      duration: COVER_MS,
+      easing: COVER_EASING,
     });
-    const appear = card.animate(
-      [
-        { opacity: 0, transform: "translateY(-8px) scale(0.97)", filter: "blur(2px)" },
-        { opacity: 1, transform: "none", filter: "blur(0)" },
-      ],
-      { duration: SPRING_MS - 80, delay: 40, easing: ease, fill: "backwards" },
-    );
-    animsRef.current = [grow, appear];
-
-    // 3. Once it has room, the real box takes focus. The keyboard stays up.
-    grow.finished
-      .then(() => {
-        shell.style.height = "auto";
-        handOff();
-      })
-      .catch(() => {});
+    animsRef.current = [
+      ...glideHome(followers, -pushed),
+      wipeDown(wipe, box.height - pushed, box.height),
+      fadeIn,
+    ];
   };
 
   const close = () => {
     const shell = shellRef.current;
     const card = cardRef.current;
-    if (!shell || !card) return;
+    const veil = veilRef.current;
+    if (!shell || !card || !veil) return;
 
-    const from = currentHeight();
+    // Start from what is on screen: if the open glide is still running, the
+    // content below hasn't reached its place yet and the box is only
+    // uncovered that far.
+    const from = Math.max(0, shell.getBoundingClientRect().height + currentShift(glidingRef.current));
+    const showing = 1 - Number(getComputedStyle(veil).opacity);
     stopRunning();
-    cleanupRef.current?.();
-    cleanupRef.current = null;
 
     // The keyboard slides down at the same time the box folds away.
     inputRef.current?.blur();
@@ -151,7 +141,7 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
     });
     const fade = card.animate(
       [
-        { opacity: 1, transform: "none" },
+        { opacity: showing, transform: "none" },
         { opacity: 0, transform: "translateY(-6px) scale(0.98)" },
       ],
       { duration: CLOSE_MS - 60, easing: CLOSE_EASING, fill: "forwards" },
@@ -187,7 +177,6 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
       </div>
 
       <button
-        ref={buttonRef}
         type="button"
         onClick={handleToggle}
         onMouseDown={() => { if (isOpen) discardRef.current = true; }}
@@ -216,10 +205,11 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
         </span>
       </button>
 
-      {/* Height is driven from open()/close() so it can spring and reverse
-          mid-flight; the card inside fades and settles into place. */}
-      <div ref={shellRef} hidden className="overflow-hidden" style={{ height: 0 }}>
-        <div ref={cardRef} className="px-0.5 pb-1 pt-2 will-change-transform">
+      {/* Opens at full size at once (see open()). The veil and the wipe lie
+          on top of the box, not around it, so the box itself is never
+          see-through or clipped while it takes focus. */}
+      <div ref={shellRef} hidden className="relative overflow-hidden" style={{ height: 0 }}>
+        <div ref={cardRef} className="px-0.5 pb-1 pt-2">
           <textarea
             ref={inputRef}
             rows={4}
@@ -231,6 +221,18 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
             className="w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
           />
         </div>
+        <div
+          ref={veilRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-background"
+          style={{ opacity: 0 }}
+        />
+        <div
+          ref={wipeRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-background"
+          style={{ transform: "translateY(100%)" }}
+        />
       </div>
     </div>
   );
