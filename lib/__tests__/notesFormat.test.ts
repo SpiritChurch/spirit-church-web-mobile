@@ -1,5 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { parseInline, plainText, sentenceCase, toBlocks } from "../notesFormat";
+import {
+  blankRuns,
+  blankStarts,
+  countBlanks,
+  isBlankAnswer,
+  parseInline,
+  plainLines,
+  plainText,
+  sentenceCase,
+  toBlocks,
+} from "../notesFormat";
 
 describe("parseInline", () => {
   it("splits bold and italic runs", () => {
@@ -72,5 +82,98 @@ describe("lists and headings", () => {
     expect(sentenceCase("HOW DO I KNOW I’VE FORGIVEN?")).toBe("How do I know I’ve forgiven?");
     expect(sentenceCase("TRUST GOD")).toBe("Trust God");
     expect(sentenceCase("Already mixed")).toBe("Already mixed");
+  });
+});
+
+describe("fill-in-the-blank words (++word++)", () => {
+  it("turns a marked word into one blank run", () => {
+    expect(parseInline("Peace is a ++picture++ of what’s coming.")).toEqual([
+      { text: "Peace is a " },
+      { text: "picture", blank: true },
+      { text: " of what’s coming." },
+    ]);
+  });
+
+  it("keeps the style around and inside a blank", () => {
+    expect(parseInline("**Jesus makes you ++perfect++ and ++whole++.**")).toEqual([
+      { text: "Jesus makes you ", bold: true },
+      { text: "perfect", bold: true, blank: true },
+      { text: " and ", bold: true },
+      { text: "whole", bold: true, blank: true },
+      { text: ".", bold: true },
+    ]);
+    expect(parseInline("God is **++faithful++** always.")).toEqual([
+      { text: "God is " },
+      { text: "faithful", bold: true, blank: true },
+      { text: " always." },
+    ]);
+  });
+
+  it("leaves a stray or escaped mark as plain text", () => {
+    expect(parseInline("C++ is a language")).toEqual([{ text: "C++ is a language" }]);
+    expect(parseInline("2 \\+\\+ 2 and \\+\\+ 3")).toEqual([{ text: "2 ++ 2 and ++ 3" }]);
+    expect(plainText("Peace is a ++picture++.")).toBe("Peace is a picture.");
+  });
+
+  it("never makes a blank inside scripture", () => {
+    const blocks = toBlocks(["**John 14:27 (NIV) \\- 27** ++Peace++ I leave with you; my ++peace++ I give you."]);
+    expect(blocks[0].type).toBe("scripture");
+    expect(blankRuns(blocks)).toEqual([]);
+    expect(countBlanks(["**John 14:27 (NIV) \\- 27** ++Peace++ I leave with you."])).toBe(0);
+    const [block] = blocks;
+    if (block.type !== "scripture") throw new Error("not scripture");
+    expect(block.verses.map((run) => run.text).join("")).toContain("Peace I leave with you");
+    expect(block.verses.some((run) => run.blank)).toBe(false);
+  });
+
+  it("numbers the blanks of a section in reading order", () => {
+    const lines = [
+      "**1:** Peace is a ++picture++ of what’s coming.",
+      "**2:** You are a ++piece++ of it.",
+      "**Jesus makes you ++perfect++ and ++whole++.**",
+    ];
+    const runs = blankRuns(toBlocks(lines));
+    expect(runs.map((run) => [run.blankIndex, run.text])).toEqual([
+      [0, "picture"],
+      [1, "piece"],
+      [2, "perfect"],
+      [3, "whole"],
+    ]);
+    expect(countBlanks(lines)).toBe(4);
+    expect(countBlanks(["No blanks here."])).toBe(0);
+  });
+
+  it("knows how many blanks come before each section", () => {
+    const chunks = [
+      ["**1:** Peace is a ++picture++ of what’s coming."],
+      ["No blanks here."],
+      ["**Jesus makes you ++perfect++ and ++whole++.**"],
+      ["One ++more++."],
+    ];
+    expect(blankStarts(chunks)).toEqual([0, 1, 1, 3]);
+    expect(blankStarts([])).toEqual([]);
+  });
+
+  it("keeps blanks in headings and questions", () => {
+    const blocks = toBlocks(["# The ++gospel++ changes everything", "What does ++peace++ mean to you?"]);
+    expect(blankRuns(blocks).map((run) => run.text)).toEqual(["gospel", "peace"]);
+  });
+
+  it("accepts the right word however it is typed", () => {
+    expect(isBlankAnswer("Picture", "picture")).toBe(true);
+    expect(isBlankAnswer("  picture. ", "picture")).toBe(true);
+    expect(isBlankAnswer("what's", "what’s")).toBe(true);
+    expect(isBlankAnswer("pitcher", "picture")).toBe(false);
+    expect(isBlankAnswer("", "picture")).toBe(false);
+    expect(isBlankAnswer("", "")).toBe(false);
+  });
+
+  it("shares what was typed, never the answer", () => {
+    const lines = ["**1:** Peace is a ++picture++ of what’s coming.", "**Jesus makes you ++perfect++ and ++whole++.**"];
+    const typed = ["picture", "", "hole"];
+    expect(plainLines(lines, (n) => typed[n] ?? "")).toEqual([
+      "1: Peace is a picture of what’s coming.",
+      "Jesus makes you _____ and hole.",
+    ]);
   });
 });

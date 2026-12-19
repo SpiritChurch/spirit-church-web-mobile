@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { PlusCircle } from "lucide-react";
 import { hasText } from "@/lib/chunkNotes";
 import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
+import { BlankInput } from "./BlankInput";
 import { motionNote } from "@/lib/motionDebug";
 import {
   bandAboveKeyboard,
@@ -307,6 +308,7 @@ function Runs({ runs, accent = false }: { runs: Run[]; accent?: boolean }) {
   return (
     <>
       {runs.map((run, i) => {
+        if (run.blank) return <BlankInput key={i} run={run} />;
         let node: React.ReactNode = run.text;
         if (run.italic) node = <em>{node}</em>;
         if (run.bold) {
@@ -320,6 +322,17 @@ function Runs({ runs, accent = false }: { runs: Run[]; accent?: boolean }) {
   );
 }
 
+/** A heading's runs in sentence case, like its plain text (the case change keeps every length). */
+function casedRuns(runs: Run[]): Run[] {
+  const cased = sentenceCase(runs.map((r) => r.text).join(""));
+  let at = 0;
+  return runs.map((run) => {
+    const text = cased.slice(at, at + run.text.length);
+    at += run.text.length;
+    return { ...run, text };
+  });
+}
+
 function NoteBlockView({ block }: { block: NoteBlock }) {
   switch (block.type) {
     case "heading":
@@ -327,7 +340,7 @@ function NoteBlockView({ block }: { block: NoteBlock }) {
         <div className="pt-2">
           <div className="mb-2 h-[3px] w-8 rounded-full bg-brand-500" />
           <h2 className="text-[22px] font-black leading-[1.15] tracking-[-0.01em] text-ink-900">
-            {sentenceCase(block.text)}
+            {block.runs ? <Runs runs={casedRuns(block.runs)} /> : sentenceCase(block.text)}
           </h2>
         </div>
       );
@@ -342,7 +355,11 @@ function NoteBlockView({ block }: { block: NoteBlock }) {
         </div>
       );
     case "question":
-      return <h3 className="pt-1 text-[19px] font-bold leading-snug text-ink-900">{block.text}</h3>;
+      return (
+        <h3 className="pt-1 text-[19px] font-bold leading-snug text-ink-900">
+          {block.runs ? <Runs runs={block.runs} /> : block.text}
+        </h3>
+      );
     case "scripture":
       return (
         <figure className="rounded-2xl border border-ink-300 bg-white px-4 py-4">
@@ -366,8 +383,8 @@ function NoteBlockView({ block }: { block: NoteBlock }) {
     case "numbered":
       return (
         <div className="flex items-start gap-3.5">
-          <span className="w-6 flex-shrink-0 text-[26px] font-black leading-none text-brand-500">{block.number}</span>
-          <p className="pt-0.5 text-[16px] leading-relaxed text-ink-800">
+          <span className="w-7 flex-shrink-0 text-[30px] font-black leading-none text-brand-500">{block.number}</span>
+          <p className="pt-0.5 text-[19px] font-medium leading-[1.4] text-ink-900">
             <Runs runs={block.runs} />
           </p>
         </div>

@@ -17,6 +17,9 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 | `components/notes/MyNotesModal.tsx` | 3/4-screen bottom sheet modal wrapping NoteEditor |
 | `components/notes/SermonHeader.tsx` | Title, speaker, date display at top of page; accepts `eyebrow` prop (defaults to "Today's Message", set to "Past Message" on past-entry pages) |
 | `components/notes/InlineNoteChunk.tsx` | Renders one outline chunk and its note box. The box is that section's note: it shows the saved note, edits it in place, and "Remove note" clears it |
+| `lib/notesFormat.ts` | Turns the Doc's Markdown lines into blocks (scripture, heading, question, numbered point, paragraph, list). `++word++` in a line is a fill-in-the-blank word (`Run.blank`); never inside scripture |
+| `lib/notesBlanks.ts` | Reads which words are underlined in the Doc's HTML export and wraps each one in `++word++` in its Markdown line. Server-side, called from `lib/webflow.ts` |
+| `components/notes/BlankInput.tsx` | One fill-in-the-blank word: a short text box in the line of text. Also the two contexts that give it its saved value and its place in the message |
 | `lib/chunkNotes.ts` | Small pure helpers for section notes: `withChunkNote` (replace one section's note), `hasText`, `notesSignature` (tells a real edit from the page being shown again) |
 | `components/notes/NotesTabs.tsx` | "Today's Message" / "Past Messages" pill tab bar, active state driven by `usePathname()` |
 | `components/notes/PastMessagesList.tsx` | Lists all saved-notes records, this week's message included (2026-12-19), tap to view, trash icon to delete; empty state when none exist |
@@ -33,7 +36,7 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - **Notes field:** `sermon-notes-download` (Link field — Google Docs URL)
 - **Sort:** `lastUpdated` descending so draft items appear
 - **Speaker:** resolved via reference to Speakers collection (`68ae1c452c9ac726c7a74691`)
-- **Google Doc export:** fetched server-side at `https://docs.google.com/document/d/{id}/export?format=txt`
+- **Google Doc export:** fetched server-side at `https://docs.google.com/document/d/{id}/export?format=md` (falls back to `format=txt`), and a second time as `format=html` only to learn which words are underlined (fill-in-the-blank words). The Doc must be shared "anyone with the link can view"
 
 ## Architecture Notes
 
@@ -41,6 +44,7 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - Notes state lives in `NotesClient` as two separate values: `freeNotes: string` (the freeform textarea) and `chunkNotes: string[]` (one entry per outline chunk, indexed by position). As of the notes-history session, both are backed by per-message `localStorage` (`lib/notesStorage.ts`, key `sermon-notes:{messageId}`) — notes now survive full browser close/reopen, not just tab navigation. `NotesClient` is generalized to accept any `messageId`/`title`/`speaker`/`date`/`outlineLines`, so the same component renders both `/notes` (today's message) and `/notes/past/[id]` (a saved past message). When both `freeNotes` and every entry of `chunkNotes` are empty, the record's localStorage key is deleted outright rather than left behind as an empty record.
 - **A section's note box is its note (2026-12-19).** `InlineNoteChunk`'s textarea is controlled by `chunkNotes[i]`: every keystroke replaces that section's note (`withChunkNote`), so it is on the phone at once and nothing is lost by leaving the page with the box still open. A section that already has a note shows its box open with the note in it, on today's page and on a past message, with no animation. "Remove note" clears that section's note and offers Undo for 6 seconds. Before this, a note was only copied into `chunkNotes` when the box lost focus, was appended rather than replaced, and was never drawn again, so notes looked lost after leaving the page.
 - **Only a real edit is written.** `NotesClient` keeps a signature of the notes as last saved or loaded (`notesSignature`) and writes only when the notes differ from it. A write stamps a new `updatedAt`, and the copy with the latest stamp wins on every phone, so a re-render with new props must never count as an edit. (Until 2026-12-19, opening a past message re-saved it with a fresh stamp as soon as the sign-in state settled, which let an older copy on one phone overwrite newer notes in MySpirit.)
+- **Fill-in-the-blank words (2026-12-19).** Whoever writes the notes underlines a word in the Google Doc. Google's Markdown export drops underlines (tested: bold and italic survive, underline and highlight do not), so `fetchGoogleDocLines` also reads the Doc as HTML, `extractUnderlined` finds the underlined stretches (by CSS class in the public export, by inline style in the Drive API export), and `applyUnderlines` wraps each one in `++word++` in the matching Markdown line. The mark lives in the line itself, so it is snapshotted into the saved record with the rest of the outline and a past message keeps its blanks. `parseInline` turns the marks into `Run.blank`, `toBlocks` numbers them per chunk (`blankIndex`), and `BlankInput` draws a text box in the line. What a person types is saved in the record as `blanks: string[]`, one entry per blank in reading order across the whole message (the same positional scheme as `chunkNotes`), synced to MySpirit with everything else. Rules: scripture never gets a blank (the server skips scripture lines and the parser strips the flag as a second guard); links are skipped (Google underlines them); a line is only changed when it reads back with the same words and the blank in the same place, otherwise it is left alone; a `++` someone types in the Doc is escaped so it never becomes a blank by accident. Nothing is marked wrong: a blank that holds the word (case, edge punctuation and curly quotes ignored, `isBlankAnswer`) just loses its tint. Copy and Share show what the person typed, or `_____`, never the answer (`plainLines`).
 - `NoteEditor` and `MyNotesModal` share both state values — edits in the modal reflect everywhere.
 - When sharing with "Include full message notes" on, `chunkNotes[i]` appears directly after chunk `i` in the output (prefixed with `> `). Without the toggle, all chunk notes + freeform notes are concatenated under `── Freeform Notes ──`.
 
@@ -53,6 +57,21 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - Logic runs server-side in `getLatestMessage()` — compute the most recent Sunday-at-6AM window, fetch the item whose date matches
 
 ## Recent Sessions
+
+### Session 18 (2026-12-19) — Fill-in-the-blank words; bigger numbered points
+
+**Goal:** Brad: "Can we do fill in the blank? ... Maybe an underline on a point?" He chose typing the word in over tap-to-reveal, added that an underline in scripture must never become a blank, and asked for the points' text to be bigger.
+
+- How the writer marks a blank: underline the word in the notes Google Doc. Tested first with a throwaway Doc: the Markdown export the app reads drops underline, the HTML export keeps it, so the Doc is read a second time as HTML just for that (`lib/notesBlanks.ts`, wired in `fetchGoogleDocLines`). If the second read fails the notes load as before, without blanks.
+- The underlined word becomes `++word++` in its line. `lib/notesFormat.ts` parses it into a blank run (style kept, one run per blank), strips it from scripture, and numbers blanks per chunk. Headings and questions carry `runs` only when they hold a blank.
+- `BlankInput`: an `<input>` in the line of text, sized to the word (4 to 40 characters wide), never under 16px so iPhone does not zoom, no autocorrect or autocapitalize, Enter closes the keyboard. Its underline hangs 2px below its box so a line with a blank is exactly as tall as one without (measured). The tab bar hides while it has focus (`useKeyboardOpen` already covers text inputs).
+- Saving: `blanks` on `SavedNotesRecord`, `notesSignature` takes a third argument (same result as before when no blank is filled, so old records are not re-stamped), `NotesClient` owns the state and passes it down through `SermonOutline` (context) and into `NoteEditor` for the share text.
+- Numbered points: text 16px regular to 19px medium in the brightest ink, number 26px to 30px.
+- The Add note motion (`open()` / `close()` in `InlineNoteChunk`) is untouched.
+- Tests: 101 pass (was 77): `lib/__tests__/notesBlanks.test.ts` (14, with a fixture shaped like the real public export: class-based styles, named entities), plus blanks in `notesFormat.test.ts` and `chunkNotes.test.ts`. Headless Chromium on a production build: 5 blanks drawn and none in scripture even with a mark there, typing saves per keystroke, right word settles, reload and Past Messages keep the words, editing on a past message works, a second phone gets the words from a fake MySpirit and pushes nothing back, an old record without `blanks` is not re-stamped, focus does not move the line, both themes.
+- Not tested: a real iPhone, and a real Doc with an underline through the public export (the container cannot reach docs.google.com; the one Doc read through a browser had no underlines). First real check is this Sunday's Doc after go-live.
+
+**Files:** `lib/notesBlanks.ts` (new), `components/notes/BlankInput.tsx` (new), `lib/notesFormat.ts`, `lib/webflow.ts`, `lib/chunkNotes.ts`, `lib/notesStorage.ts`, `components/notes/NotesClient.tsx`, `SermonOutline.tsx`, `InlineNoteChunk.tsx`, `NoteEditor.tsx`, `MyNotesModal.tsx`, `app/globals.css`, tests.
 
 ### Session 17 (2026-12-19) — Saved section notes show in their boxes; only real edits are written
 
@@ -101,37 +120,3 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - New `lib/notesFormat.ts` parses Markdown runs and classifies lines: scripture (`**Book 1:2 (NIV) - 2** text`) → card with reference label and superscript verse numbers; bold ALL CAPS line → heading; other all-bold line → question; `**1:** text` → numbered point; bold words → accent color. Plain-text lines (old saved notes) keep the old heuristics. Tests in `lib/__tests__/notesFormat.test.ts`.
 - Shared/copied notes use `plainText()` so no `**` shows up.
 - Outline no longer sits in one white card; Add note is a small pill.
-
-### Session 13 (2026-08-16) — Sermon notes history: localStorage persistence + Past Messages
-
-**Goal/Problem:** Notes were backed by `sessionStorage`, so they were wiped on browser close and there was no way to revisit notes from a previous week's message — only the single current message's notes existed at any time.
-
-**Solution:**
-- Added `lib/notesStorage.ts` — localStorage-backed CRUD module keyed `sermon-notes:{messageId}` (`getNotes`, `saveNotes`, `deleteNotes`, `listSavedMessages`); records store `messageId`, `title`, `speaker`, `date`, `outlineLines`, `freeNotes`, `chunkNotes`, `updatedAt`
-- Added `AppMessage.id` (exposed from `lib/webflow.ts`'s `getLatestMessage()`) so each message has a stable id to key notes by
-- Generalized `NotesClient` to accept `messageId`/`sermonTitle`/`speaker`/`date`/`outlineLines` as props instead of hardcoding "today's message" — it now reads/writes via `lib/notesStorage.ts` instead of `sessionStorage`, and deletes the record entirely (rather than leaving an empty one behind) when both `freeNotes` and all `chunkNotes` are empty
-- Added `eyebrow` prop to `SermonHeader` (defaults to "Today's Message"; past-entry pages pass "Past Message")
-- Added `NotesTabs` — "Today's Message" / "Past Messages" pill tab bar (active state via `usePathname()`), rendered on both `/notes` and `/notes/past`
-- Added `PastMessagesList` — lists all saved records except the current message (via `listSavedMessages(excludeMessageId)`), tap a row to open `/notes/past/[id]`, trash icon deletes via `deleteNotes()`; shows an empty state when no past notes exist
-- Added `/notes/past` route (server page — fetches current message just to get its id for exclusion, renders `NotesTabs` + `PastMessagesList`)
-- Added `/notes/past/[id]` route (client page — loads the record by id via `getNotes()`, redirects back to `/notes/past` if not found, renders `SermonHeader` with "Past Message" eyebrow + a working "← Past Messages" back link + `NotesClient`)
-- Wired `/notes` (today's page) to pass `message.id` through to `NotesClient` and render `NotesTabs` above the header
-
-**Verification:** Full 8-step manual smoke test run via Playwright MCP against the real Webflow-backed dev server (not mocked data) — added chunk + freeform notes, confirmed persistence across a hard reload and after clearing `sessionStorage` (core bug fix), confirmed the empty state on Past Messages when only today's message has notes, injected a synthetic past record directly into `localStorage` to exercise the past-detail route without waiting a week, confirmed its eyebrow/back-link/outline/notes render correctly, edited and re-confirmed persistence, deleted it via the list's trash icon and confirmed both UI and `localStorage` reflect the deletion, and confirmed that clearing all notes on today's message removes its `localStorage` key entirely rather than leaving an empty record.
-
-**Known gap (pre-existing, not introduced by this work):** `InlineNoteChunk`'s "Remove Note" button only discards an unsaved draft and closes the accordion — it does not clear a previously-saved chunk note's content. There is no UI affordance to delete an individual saved chunk note (whole-message deletion via the Past Messages trash icon is the only way to remove chunk note content). Confirmed via `git diff` against the merge-base that this file is unchanged by the notes-history work.
-
-**Files Modified:**
-- `lib/webflow.ts` — added `id` to `AppMessage`
-- `lib/notesStorage.ts` — new file, localStorage CRUD module
-- `components/notes/NotesClient.tsx` — generalized to accept `messageId`/`sermonTitle`/`speaker`/`date`/`outlineLines` props; switched from `sessionStorage` to `lib/notesStorage.ts`; deletes record when content is fully empty; guards against resaving on mere hydration
-- `components/notes/SermonHeader.tsx` — added `eyebrow` prop
-- `components/notes/NotesTabs.tsx` — new file
-- `components/notes/PastMessagesList.tsx` — new file
-- `app/(tabs)/notes/page.tsx` — passes `message.id` to `NotesClient`, renders `NotesTabs`
-- `app/(tabs)/notes/past/page.tsx` — new file
-- `app/(tabs)/notes/past/[id]/page.tsx` — new file
-
-**Status:** Verified end-to-end against the real dev server and Webflow data; automated suite green (23/23 tests, `tsc --noEmit` clean). `npm run lint` has pre-existing failures (`react-hooks/set-state-in-effect`) predating this branch in untouched files (`HeroBannerClient.tsx`, `NoteEditor.tsx`); this branch's two new instances of the same pattern (`PastMessagesList.tsx`, `app/(tabs)/notes/past/[id]/page.tsx`) follow the existing codebase convention and were not introduced as new lint debt beyond that pattern.
-
----

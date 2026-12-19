@@ -61,4 +61,14 @@ describe("notesSignature", () => {
   it("does not confuse free notes with a section note", () => {
     expect(notesSignature("a", [])).not.toBe(notesSignature("", ["a"]));
   });
+
+  it("is unchanged by empty blanks and changes when a blank is filled", () => {
+    const base = notesSignature("free", ["a"]);
+    expect(notesSignature("free", ["a"], [])).toBe(base);
+    expect(notesSignature("free", ["a"], ["", ""])).toBe(base);
+    expect(notesSignature("free", ["a"], ["picture"])).not.toBe(base);
+    expect(notesSignature("free", ["a"], ["picture"])).toBe(notesSignature("free", ["a"], ["picture", ""]));
+    expect(notesSignature("free", ["a"], ["", "picture"])).not.toBe(notesSignature("free", ["a"], ["picture"]));
+    expect(notesSignature("", [], ["a"])).not.toBe(notesSignature("", ["a"]));
+  });
 });

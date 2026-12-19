@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Share2, Copy, Check, Mail } from "lucide-react";
-import { plainText } from "@/lib/notesFormat";
+import { blankStarts, plainLines } from "@/lib/notesFormat";
 
 interface NoteEditorProps {
   notes: string;
@@ -11,6 +11,8 @@ interface NoteEditorProps {
   speaker: string;
   outlineChunks: string[][];
   chunkNotes: string[];
+  /** What the person typed into each fill-in-the-blank, in reading order. */
+  blanks: string[];
 }
 
 export function NoteEditor({
@@ -20,6 +22,7 @@ export function NoteEditor({
   speaker,
   outlineChunks,
   chunkNotes,
+  blanks,
 }: NoteEditorProps) {
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
@@ -30,11 +33,15 @@ export function NoteEditor({
   }, []);
 
   const hasNotes =
-    notes.trim().length > 0 || chunkNotes.some((n) => n?.trim());
+    notes.trim().length > 0 || chunkNotes.some((n) => n?.trim()) || blanks.some((b) => b?.trim());
 
+  // Shared notes show what the person typed in each blank, never the answer they didn't write.
+  const starts = blankStarts(outlineChunks);
   const interleavedOutline = outlineChunks
     .map((chunk, i) => {
-      const chunkText = chunk.map(plainText).filter(Boolean).join("\n");
+      const chunkText = plainLines(chunk, (n) => blanks[starts[i] + n] ?? "")
+        .filter(Boolean)
+        .join("\n");
       const note = chunkNotes[i]?.trim();
       return note ? `${chunkText}\n\n> ${note}` : chunkText;
     })
