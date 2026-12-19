@@ -12,6 +12,7 @@ interface MyNotesModalProps {
   speaker: string;
   outlineChunks: string[][];
   chunkNotes: string[];
+  blanks: string[];
 }
 
 export function MyNotesModal({
@@ -23,6 +24,7 @@ export function MyNotesModal({
   speaker,
   outlineChunks,
   chunkNotes,
+  blanks,
 }: MyNotesModalProps) {
   return (
     <>
@@ -66,6 +68,7 @@ export function MyNotesModal({
             speaker={speaker}
             outlineChunks={outlineChunks}
             chunkNotes={chunkNotes}
+            blanks={blanks}
           />
         </div>
       </div>

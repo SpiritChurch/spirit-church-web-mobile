@@ -8,6 +8,8 @@ export interface SavedNotesRecord {
   outlineLines: string[];
   freeNotes: string;
   chunkNotes: string[];
+  /** What the person typed into each fill-in-the-blank, in reading order. Absent on older records. */
+  blanks?: string[];
   updatedAt: string;
 }
 

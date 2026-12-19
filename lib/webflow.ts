@@ -1,6 +1,7 @@
 // Webflow CMS API client — server-side only, never import in client components
 
 import { parseLanes, pickActiveCampaign, type AppCampaign } from "./campaign";
+import { applyUnderlines, extractUnderlined } from "./notesBlanks";
 
 const BASE = "https://api.webflow.com/v2";
 
@@ -430,12 +431,32 @@ export async function getActiveCampaign(now: Date = new Date()): Promise<AppCamp
  * Fetches the notes Google Doc as Markdown so bold / italic text survives
  * (see lib/notesFormat.ts). Falls back to plain text if the Markdown export
  * fails. The Doc must be shared "anyone with the link can view".
+ *
+ * The Markdown export drops underlines, so the Doc is also read as HTML, only
+ * to learn which words are underlined: those become fill-in-the-blank words
+ * (see lib/notesBlanks.ts). If that second read fails the notes still load,
+ * just without blanks.
  */
 async function fetchGoogleDocLines(docUrl: string): Promise<string[]> {
   const match = docUrl.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
   if (!match) return [];
+  const [lines, html] = await Promise.all([
+    fetchGoogleDocText(match[1]),
+    fetchGoogleDocHtml(match[1]),
+  ]);
+  if (!lines.length) return lines;
+  try {
+    // Always run this, even without the HTML: it also keeps a "++" someone
+    // typed in the Doc from being read as a blank.
+    return applyUnderlines(lines, extractUnderlined(html));
+  } catch {
+    return lines;
+  }
+}
+
+async function fetchGoogleDocText(docId: string): Promise<string[]> {
   for (const format of ["md", "txt"]) {
-    const exportUrl = `https://docs.google.com/document/d/${match[1]}/export?format=${format}`;
+    const exportUrl = `https://docs.google.com/document/d/${docId}/export?format=${format}`;
     try {
       const res = await fetch(exportUrl, { next: { revalidate: 300 } });
       if (!res.ok) continue;
@@ -449,4 +470,16 @@ async function fetchGoogleDocLines(docUrl: string): Promise<string[]> {
     }
   }
   return [];
+}
+
+/** The Doc as HTML, or "" when it can't be read (extractUnderlined ignores a sign-in page). */
+async function fetchGoogleDocHtml(docId: string): Promise<string> {
+  const exportUrl = `https://docs.google.com/document/d/${docId}/export?format=html`;
+  try {
+    const res = await fetch(exportUrl, { next: { revalidate: 300 } });
+    if (!res.ok) return "";
+    return await res.text();
+  } catch {
+    return "";
+  }
 }

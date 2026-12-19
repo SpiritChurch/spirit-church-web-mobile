@@ -44,6 +44,8 @@ function chunkLines(lines: string[]): string[][] {
 export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLines }: NotesClientProps) {
   const [freeNotes, setFreeNotes] = useState<string>("");
   const [chunkNotes, setChunkNotes] = useState<string[]>([]);
+  // What the person typed into the outline's fill-in-the-blank words, in reading order.
+  const [blanks, setBlanks] = useState<string[]>([]);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
@@ -89,9 +91,11 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
     const record = getNotes(messageId);
     const free = record?.freeNotes ?? "";
     const chunks = record?.chunkNotes ?? [];
-    savedSignatureRef.current = notesSignature(free, chunks);
+    const filled = record?.blanks ?? [];
+    savedSignatureRef.current = notesSignature(free, chunks, filled);
     setFreeNotes(free);
     setChunkNotes(chunks);
+    setBlanks(filled);
     setIsHydrated(true);
   }, [messageId]);
 
@@ -111,9 +115,10 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
         const newer = await pullMessage(messageId);
         if (!live) return;
         if (newer) {
-          savedSignatureRef.current = notesSignature(newer.freeNotes, newer.chunkNotes);
+          savedSignatureRef.current = notesSignature(newer.freeNotes, newer.chunkNotes, newer.blanks);
           setFreeNotes(newer.freeNotes ?? "");
           setChunkNotes(newer.chunkNotes ?? []);
+          setBlanks(newer.blanks ?? []);
         }
         setSyncStatus("saved");
       } catch {
@@ -127,10 +132,11 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
 
   useEffect(() => {
     if (!isHydrated) return;
-    const signature = notesSignature(freeNotes, chunkNotes);
+    const signature = notesSignature(freeNotes, chunkNotes, blanks);
     if (signature === savedSignatureRef.current) return;
     savedSignatureRef.current = signature;
-    const hasContent = freeNotes.trim() !== "" || chunkNotes.some(hasText);
+    const hasBlanks = blanks.some(hasText);
+    const hasContent = freeNotes.trim() !== "" || chunkNotes.some(hasText) || hasBlanks;
     if (hasContent) {
       saveNotes({
         messageId,
@@ -140,6 +146,7 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
         outlineLines,
         freeNotes,
         chunkNotes,
+        ...(hasBlanks ? { blanks } : {}),
         updatedAt: new Date().toISOString(),
       });
     } else {
@@ -149,7 +156,7 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
       if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
       pushTimerRef.current = setTimeout(() => void flushPushRef.current(), PUSH_DELAY_MS);
     }
-  }, [freeNotes, chunkNotes, isHydrated, messageId, sermonTitle, speaker, date, outlineLines]);
+  }, [freeNotes, chunkNotes, blanks, isHydrated, messageId, sermonTitle, speaker, date, outlineLines]);
 
   // Don't lose the last few keystrokes when the person locks the phone or leaves the page.
   useEffect(() => {
@@ -167,7 +174,13 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
   }, [signedIn, flushPush]);
 
   const chunks = useMemo(() => chunkLines(outlineLines), [outlineLines]);
-  const hasNotes = freeNotes.trim() !== "" || chunkNotes.some(hasText);
+  const hasNotes = freeNotes.trim() !== "" || chunkNotes.some(hasText) || blanks.some(hasText);
+
+  // A blank is saved the same way a section's note is: each keystroke, to this phone at
+  // once and to MySpirit a moment later.
+  const changeBlank = useCallback((text: string, index: number) => {
+    setBlanks((prev) => withChunkNote(prev, index, text));
+  }, []);
 
   // A section's box is its note: each keystroke replaces that section's note (the save
   // effect above writes it to this phone at once and to MySpirit a moment later), so a
@@ -198,6 +211,8 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
       <SermonOutline
         chunks={chunks}
         chunkNotes={chunkNotes}
+        blanks={blanks}
+        onChangeBlank={changeBlank}
         onChangeNote={changeChunkNote}
         onCommitNote={noteCommitted}
         onRemoveNote={removeChunkNote}
@@ -209,6 +224,7 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
         speaker={speaker}
         outlineChunks={chunks}
         chunkNotes={chunkNotes}
+        blanks={blanks}
       />
       <FloatingNoteButton
         onOpenNotesModal={() => setIsNotesModalOpen(true)}
@@ -222,6 +238,7 @@ export function NotesClient({ messageId, sermonTitle, speaker, date, outlineLine
         speaker={speaker}
         outlineChunks={chunks}
         chunkNotes={chunkNotes}
+        blanks={blanks}
       />
     </>
   );

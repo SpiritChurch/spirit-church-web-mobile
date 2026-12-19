@@ -64,6 +64,7 @@ spirit-church-web-mobile/
 | ---- | ----------- |
 | `campaign-mode.md` | CMS-switched campaign home screen ("Legacy mode"): Give / Pledge, lanes, report line |
 | `sermon-notes-history.md` | Persist sermon notes via localStorage (survives browser close); browse/edit/delete past sermons' notes |
+| `sermon-notes-blanks.md` | Fill-in-the-blank words in the outline: underline a word in the notes Google Doc, people type it in the app |
 
 <!-- Add PRDs as features are planned -->
 
@@ -86,7 +87,7 @@ spirit-church-web-mobile/
 | File | Description |
 | ---- | ----------- |
 | `events.md`       | Events carousel on home screen, Webflow CMS fetch, slug-based linking |
-| `sermon-notes.md` | Webflow CMS connection, Google Doc fetch, My Notes modal, Sunday time-gate plan |
+| `sermon-notes.md` | Webflow CMS connection, Google Doc fetch, fill-in-the-blank words, My Notes modal, Sunday time-gate plan |
 | `church-links.md` | Next Steps CMS collection, color palette, home page carousels, time-gated hero banner |
 | `navigation.md`   | BottomNav component — tab bar, active states, hide-on-scroll |
 | `groups-sync.md`  | DECOMMISSIONED (2026-07-29) — replaced by a different sync process outside this repo; kept for historical reference |
