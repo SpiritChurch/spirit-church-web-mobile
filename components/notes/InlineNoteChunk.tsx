@@ -382,10 +382,10 @@ function NoteBlockView({ block }: { block: NoteBlock }) {
       );
     case "numbered":
       return (
-        <div className="flex items-start gap-3.5">
-          <span className="w-7 flex-shrink-0 text-[30px] font-black leading-none text-brand-500">{block.number}</span>
-          <p className="pt-0.5 text-[19px] font-medium leading-[1.4] text-ink-900">
-            <Runs runs={block.runs} />
+        <div className="flex items-start gap-3">
+          <span className="w-8 flex-shrink-0 text-[34px] font-black leading-[0.95] text-brand-500">{block.number}</span>
+          <p className="pt-[3px] text-[22px] font-bold leading-[1.25] tracking-[-0.01em] text-ink-900">
+            <Runs runs={block.runs} accent />
           </p>
         </div>
       );

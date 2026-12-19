@@ -142,6 +142,29 @@ function isAllBold(runs: Run[]): boolean {
   return visible.length > 0 && visible.every((r) => r.bold);
 }
 
+const POINT_PREFIX = /^\s*(\d{1,2})[.:)]\s+/;
+
+/**
+ * "1. Release the Picture" with the whole line in bold is a numbered point.
+ * The number comes off the front and the bold comes off the words: the point
+ * is drawn in its own heavy style, so bold here is not emphasis.
+ */
+function boldPoint(runs: Run[]): NoteBlock | null {
+  const first = runs[0];
+  if (!first || first.blank) return null;
+  const m = first.text.match(POINT_PREFIX);
+  if (!m) return null;
+  const rest = [{ ...first, text: first.text.slice(m[0].length) }, ...runs.slice(1)]
+    .filter((run) => run.text !== "")
+    .map((run) => {
+      const copy = { ...run };
+      delete copy.bold;
+      return copy;
+    });
+  if (rest.every((run) => run.text.trim() === "")) return null;
+  return { type: "numbered", number: m[1], runs: mergeRuns(rest) };
+}
+
 function isAllCaps(text: string): boolean {
   return /[A-Z]/.test(text) && text === text.toUpperCase();
 }
@@ -290,13 +313,20 @@ function lineBlocks(lines: string[]): NoteBlock[] {
     const runs = parseInline(line);
     const text = runs.map((r) => r.text).join("");
 
-    const numbered = line.match(/^\*\*(\d+)[:.)]\*\*\s*(.*)$/) ?? line.match(/^(\d+)[.)]\s+(.*)$/);
+    // "**1:** text", a real list item "1. text", or a typed "1. text" (exported as "1\. text").
+    const numbered = line.match(/^\*\*(\d+)[:.)]\*\*\s*(.*)$/) ?? line.match(/^(\d+)\\?[.)]\s+(.*)$/);
     if (numbered) {
       blocks.push({ type: "numbered", number: numbered[1], runs: parseInline(numbered[2]) });
       continue;
     }
 
     if (isAllBold(runs)) {
+      // A whole point typed in bold: "**1. Release the Picture**".
+      const point = boldPoint(runs);
+      if (point) {
+        blocks.push(point);
+        continue;
+      }
       const extra = withBlankRuns(runs);
       blocks.push(
         isAllCaps(text)

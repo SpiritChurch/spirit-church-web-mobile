@@ -85,6 +85,42 @@ describe("lists and headings", () => {
   });
 });
 
+describe("a whole point typed in bold", () => {
+  it("is a numbered point, without the number or the bold", () => {
+    expect(toBlocks(["**1\\. Release the Picture**"])).toEqual([
+      { type: "numbered", number: "1", runs: [{ text: "Release the Picture" }] },
+    ]);
+    expect(toBlocks(["**2) Receive His Piece**"])).toEqual([
+      { type: "numbered", number: "2", runs: [{ text: "Receive His Piece" }] },
+    ]);
+  });
+
+  it("keeps a blank in the point", () => {
+    const [block] = toBlocks(["**1\\. Release the ++Picture++**"]);
+    expect(block).toEqual({
+      type: "numbered",
+      number: "1",
+      runs: [{ text: "Release the " }, { text: "Picture", blank: true, blankIndex: 0 }],
+    });
+  });
+
+  it("reads a typed number the same way when the line is not bold", () => {
+    expect(toBlocks(["1\\. Release the Picture"])).toEqual([
+      { type: "numbered", number: "1", runs: [{ text: "Release the Picture" }] },
+    ]);
+  });
+
+  it("leaves other bold lines alone", () => {
+    expect(toBlocks(["**2 Corinthians is a letter**"])[0].type).toBe("question");
+    expect(toBlocks(["**God didn’t come to make imperfect pictures perfect; He came to make broken pieces whole.**"])[0].type).toBe(
+      "question"
+    );
+    expect(toBlocks(["**2026. A year in review**"])[0].type).toBe("question");
+    expect(toBlocks(["**1.**"])[0].type).not.toBe("scripture");
+    expect(toBlocks(["**Matthew 1:19 (NIV) \\- 19** Because Joseph her husband was faithful"])[0].type).toBe("scripture");
+  });
+});
+
 describe("fill-in-the-blank words (++word++)", () => {
   it("turns a marked word into one blank run", () => {
     expect(parseInline("Peace is a ++picture++ of what’s coming.")).toEqual([
