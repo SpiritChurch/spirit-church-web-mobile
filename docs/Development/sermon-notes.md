@@ -51,12 +51,13 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 
 ## Recent Sessions
 
-### Session 16 (2026-12-19) — Past Messages includes this week's message
+### Session 16 (2026-12-19) — Past Messages includes this week's message; no zoom on note boxes
 
 **Goal:** Brad found it confusing that notes taken on this week's message didn't appear under Past Messages until the next message replaced it.
 
 - `/notes/past` no longer excludes the current message, so a message is listed as soon as a note is taken on it. The page no longer fetches the latest message just to exclude it.
 - Empty state now reads "Notes you take will show up here."
+- Note boxes (`NoteEditor`, `InlineNoteChunk`) now use 16px text. iPhone Safari zooms the page into any text box under 16px when it's tapped.
 
 ### Session 15 (2026-12-15) — Notes save to MySpirit when signed in (OW-1334)
 

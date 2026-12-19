@@ -88,7 +88,7 @@ export function NoteEditor({
         onChange={(e) => onNotesChange(e.target.value)}
         placeholder="Start typing your notes…"
         rows={8}
-        className="w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[14px] leading-relaxed text-ink-900 placeholder:text-ink-600 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
+        className="w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-600 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
       />
 
       {/* Include sermon toggle */}
