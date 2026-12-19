@@ -4,16 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PlusCircle } from "lucide-react";
 import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
+import { motionNote } from "@/lib/motionDebug";
 import {
+  bandAboveKeyboard,
   CLOSE_EASING,
   CLOSE_MS,
   COVER_EASING,
   COVER_MS,
   currentShift,
+  expectedBand,
   followersOf,
   glideHome,
+  isIPhone,
   prefersReducedMotion,
-  revealOnceIfHidden,
+  rememberBand,
+  revealIfHidden,
+  scrollNeeded,
+  scrollPage,
   wipeDown,
 } from "@/lib/noteMotion";
 
@@ -57,9 +64,9 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
 
   /**
    * Open. See lib/noteMotion.ts for why it is built this way: the box goes
-   * to full size and takes focus in the same instant, inside the tap, so
-   * iPhone raises the keyboard and scrolls the box into view as one motion
-   * of its own. Nothing here scrolls the page.
+   * to full size and takes focus in the same instant, inside the tap, so the
+   * keyboard comes up, and in that same instant the page starts the one
+   * scroll that carries the box to where it will sit above the keyboard.
    */
   const open = () => {
     const shell = shellRef.current;
@@ -78,14 +85,31 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
     }
     const before = shell.getBoundingClientRect().bottom;
     const showing = wasClosed ? 0 : Number(getComputedStyle(card).opacity);
+    // The strip the box has to end up in, asked before focus moves: what
+    // shows above a keyboard that is already up (typing in another note),
+    // or on iPhone what will show once it is. null: leave it to the browser.
+    const upNow = bandAboveKeyboard();
+    if (upNow) rememberBand(upNow);
+    const band = upNow ?? (isIPhone() ? expectedBand() : null);
     stopRunning();
 
-    // 1. Full size and focused, all inside the tap. The box itself is never
-    //    faded or moved, or iPhone would skip its scroll.
+    // 1. Full size and focused, all inside the tap, so the keyboard opens
+    //    and the box can be measured where it will stay.
     flushSync(() => setIsOpen(true));
     shell.style.height = "auto";
-    input.focus();
-    cancelRevealRef.current = revealOnceIfHidden(input);
+    motionNote("tap", input);
+    if (band) {
+      // This move is ours: Safari is told to stay out of it, and the page
+      // glides the box to the middle of the strip, once.
+      input.focus({ preventScroll: true });
+      const by = scrollNeeded(input.getBoundingClientRect(), band);
+      if (by) scrollPage(by);
+      motionNote(`${upNow ? "up" : "est"} ${Math.round(band.bottom - band.top)}: scroll ${by}`, input);
+    } else {
+      input.focus();
+      motionNote("focused", input);
+    }
+    cancelRevealRef.current = revealIfHidden(input);
 
     if (prefersReducedMotion()) return;
 
@@ -208,7 +232,7 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
       {/* Opens at full size at once (see open()). The veil and the wipe lie
           on top of the box, not around it, so the box itself is never
           see-through or clipped while it takes focus. */}
-      <div ref={shellRef} hidden className="relative overflow-hidden" style={{ height: 0 }}>
+      <div ref={shellRef} hidden data-note-shell className="relative overflow-hidden" style={{ height: 0 }}>
         <div ref={cardRef} className="px-0.5 pb-1 pt-2">
           <textarea
             ref={inputRef}

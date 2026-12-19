@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { releaseScrollRoom } from "./noteMotion";
 
 const isTextField = (el: Element | null) =>
   !!el &&
@@ -16,7 +17,11 @@ const isTextField = (el: Element | null) =>
 export function useKeyboardOpen() {
   useEffect(() => {
     const root = document.documentElement;
-    const sync = () => root.classList.toggle("keyboard-open", isTextField(document.activeElement));
+    const sync = () => {
+      const typing = isTextField(document.activeElement);
+      root.classList.toggle("keyboard-open", typing);
+      if (!typing) releaseScrollRoom();
+    };
     const onIn = (e: FocusEvent) => {
       if (isTextField(e.target as Element)) root.classList.add("keyboard-open");
     };
