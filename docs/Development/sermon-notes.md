@@ -16,7 +16,8 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 | `components/notes/FloatingNoteButton.tsx` | Green FileText FAB — opens Notes modal |
 | `components/notes/MyNotesModal.tsx` | 3/4-screen bottom sheet modal wrapping NoteEditor |
 | `components/notes/SermonHeader.tsx` | Title, speaker, date display at top of page; accepts `eyebrow` prop (defaults to "Today's Message", set to "Past Message" on past-entry pages) |
-| `components/notes/InlineNoteChunk.tsx` | Renders one outline chunk with inline accordion note input |
+| `components/notes/InlineNoteChunk.tsx` | Renders one outline chunk and its note box. The box is that section's note: it shows the saved note, edits it in place, and "Remove note" clears it |
+| `lib/chunkNotes.ts` | Small pure helpers for section notes: `withChunkNote` (replace one section's note), `hasText`, `notesSignature` (tells a real edit from the page being shown again) |
 | `components/notes/NotesTabs.tsx` | "Today's Message" / "Past Messages" pill tab bar, active state driven by `usePathname()` |
 | `components/notes/PastMessagesList.tsx` | Lists all saved-notes records, this week's message included (2026-12-19), tap to view, trash icon to delete; empty state when none exist |
 | `lib/notesStorage.ts` | localStorage read/write/list/delete helpers, keyed `sermon-notes:{messageId}` |
@@ -38,6 +39,8 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 
 - Message items can remain **draft** in Webflow — the app fetches by `lastUpdated` so unpublished notes still appear. Publish the item later after adding the video.
 - Notes state lives in `NotesClient` as two separate values: `freeNotes: string` (the freeform textarea) and `chunkNotes: string[]` (one entry per outline chunk, indexed by position). As of the notes-history session, both are backed by per-message `localStorage` (`lib/notesStorage.ts`, key `sermon-notes:{messageId}`) — notes now survive full browser close/reopen, not just tab navigation. `NotesClient` is generalized to accept any `messageId`/`title`/`speaker`/`date`/`outlineLines`, so the same component renders both `/notes` (today's message) and `/notes/past/[id]` (a saved past message). When both `freeNotes` and every entry of `chunkNotes` are empty, the record's localStorage key is deleted outright rather than left behind as an empty record.
+- **A section's note box is its note (2026-12-19).** `InlineNoteChunk`'s textarea is controlled by `chunkNotes[i]`: every keystroke replaces that section's note (`withChunkNote`), so it is on the phone at once and nothing is lost by leaving the page with the box still open. A section that already has a note shows its box open with the note in it, on today's page and on a past message, with no animation. "Remove note" clears that section's note and offers Undo for 6 seconds. Before this, a note was only copied into `chunkNotes` when the box lost focus, was appended rather than replaced, and was never drawn again, so notes looked lost after leaving the page.
+- **Only a real edit is written.** `NotesClient` keeps a signature of the notes as last saved or loaded (`notesSignature`) and writes only when the notes differ from it. A write stamps a new `updatedAt`, and the copy with the latest stamp wins on every phone, so a re-render with new props must never count as an edit. (Until 2026-12-19, opening a past message re-saved it with a fresh stamp as soon as the sign-in state settled, which let an older copy on one phone overwrite newer notes in MySpirit.)
 - `NoteEditor` and `MyNotesModal` share both state values — edits in the modal reflect everywhere.
 - When sharing with "Include full message notes" on, `chunkNotes[i]` appears directly after chunk `i` in the output (prefixed with `> `). Without the toggle, all chunk notes + freeform notes are concatenated under `── Freeform Notes ──`.
 
@@ -50,6 +53,18 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - Logic runs server-side in `getLatestMessage()` — compute the most recent Sunday-at-6AM window, fetch the item whose date matches
 
 ## Recent Sessions
+
+### Session 17 (2026-12-19) — Saved section notes show in their boxes; only real edits are written
+
+**Goal:** Brad: "when I leave a note and go to past messages - those notes aren't there anymore." Reproduced on the live app: the message was listed and the record held his notes, but no saved section note was drawn anywhere on the page (0 of 25 boxes had text).
+
+- Cause: `InlineNoteChunk` received `savedNote` and never used it. A note lived in the box's own state until the page was left, was copied into `chunkNotes` only when the box lost focus (appended, so editing a note saved a second copy under the first), and after that existed only in the Copy and Share text.
+- Fix: the box is now the note. The textarea shows and edits `chunkNotes[i]` directly, saving on every keystroke. Sections with a note open their box at load with no motion. "Notes saved" shows once when a changed note is left. "Remove note" clears the section's note and shows "Note removed" with Undo. The Add note motion from Session 16 is untouched: `open()` and `close()` only lost the old private text state.
+- Tapping straight into a box that is already showing is the browser's own focus and scroll, the same as the Additional Notes box. Only the Add note button uses the app's scroll.
+- Second fix found on the way: opening a past message re-saved it with a new `updatedAt` once the sign-in state settled (the page set the record again, which gave `NotesClient` a new `outlineLines` array, which its save effect took for an edit). With two phones, or Safari and the home-screen app, an older copy could be stamped newest and pushed over newer notes in MySpirit. `NotesClient` now writes only when the notes differ from what was last saved or loaded (`notesSignature`), and the past page keeps the record it already has.
+- `NotesClient` loads this phone's copy in a layout effect so saved notes are in place on the first paint where possible. Outline chunks are memoized and `InlineNoteChunk` is `memo`, so typing re-renders one section.
+- Tests: `lib/__tests__/chunkNotes.test.ts` (11 tests). Headless Chromium on a production build with a fake MySpirit: type and leave by the Past Messages tab without leaving the box, note is listed and in its box; edit replaces; reload keeps; Remove and Undo; another phone gets the notes in their boxes on both pages; an older local copy takes MySpirit's newer one and pushes nothing; opening a message writes nothing. Not tested on an iPhone.
+- Sign-in return (Rock side, same day): Rock only sends people back to trusted hosts after sign-in, so `app.spiritchurch.co` was added to the External Website site's "Allowed Redirect Domain(s)". See `docs/Development/auth.md`.
 
 ### Session 16 (2026-12-19) — Past Messages includes this week's message; no zoom on note boxes
 
@@ -118,19 +133,5 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 - `app/(tabs)/notes/past/[id]/page.tsx` — new file
 
 **Status:** Verified end-to-end against the real dev server and Webflow data; automated suite green (23/23 tests, `tsc --noEmit` clean). `npm run lint` has pre-existing failures (`react-hooks/set-state-in-effect`) predating this branch in untouched files (`HeroBannerClient.tsx`, `NoteEditor.tsx`); this branch's two new instances of the same pattern (`PastMessagesList.tsx`, `app/(tabs)/notes/past/[id]/page.tsx`) follow the existing codebase convention and were not introduced as new lint debt beyond that pattern.
-
----
-
-### Session 12 (2026-06-06) — Default "Include full message notes" toggle to on
-
-**Goal/Problem:** The "Include full message notes" toggle in NoteEditor defaulted to off, requiring users to manually enable it before copying or sharing.
-
-**Solution:**
-- Changed `useState(false)` to `useState(true)` for `includeSermon` in `NoteEditor`
-
-**Files Modified:**
-- `components/notes/NoteEditor.tsx` — `includeSermon` initial state changed from `false` to `true`
-
-**Status:** Awaiting device testing
 
 ---

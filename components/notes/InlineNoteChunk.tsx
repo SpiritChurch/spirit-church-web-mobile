@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PlusCircle } from "lucide-react";
+import { hasText } from "@/lib/chunkNotes";
 import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
 import { motionNote } from "@/lib/motionDebug";
 import {
@@ -27,20 +28,39 @@ import {
 interface InlineNoteChunkProps {
   lines: string[];
   chunkIndex: number;
+  /** This section's note as saved. The box shows it and edits it in place. */
   savedNote: string;
-  onSaveNote: (text: string, chunkIndex: number) => void;
+  /** Every change to the note, as it is typed. */
+  onChangeNote: (text: string, chunkIndex: number) => void;
+  /** The person changed the note and left the box. */
+  onCommitNote: () => void;
+  /** "Remove note" on a box: text is what the box held. */
+  onRemoveNote: (text: string, chunkIndex: number) => void;
 }
 
-export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: InlineNoteChunkProps) {
+/**
+ * One section of the outline with its note box. The box is the note: what is
+ * typed there is saved as it is typed, and a section that already has a note
+ * (from earlier, from Past Messages, or from another phone through MySpirit)
+ * shows it in its box, where it was left.
+ */
+export const InlineNoteChunk = memo(function InlineNoteChunk({
+  lines,
+  chunkIndex,
+  savedNote,
+  onChangeNote,
+  onCommitNote,
+  onRemoveNote,
+}: InlineNoteChunkProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [inputValue, setInputValue] = useState("");
+  const hasNote = hasText(savedNote);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const wipeRef = useRef<HTMLDivElement>(null);
-  const discardRef = useRef(false);
-  const lastSavedRef = useRef("");
+  const removingRef = useRef(false);
+  const noteAtFocusRef = useRef("");
   const animsRef = useRef<Animation[]>([]);
   const glidingRef = useRef<HTMLElement | undefined>(undefined);
   const cancelRevealRef = useRef<(() => void) | null>(null);
@@ -61,6 +81,20 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
     cancelRevealRef.current?.();
     cancelRevealRef.current = null;
   };
+
+  // A note that is already there sits in its box from the start: shown in
+  // place with no motion, because nobody tapped anything. Runs when the saved
+  // notes load, when a newer copy arrives from MySpirit, and on Undo.
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!hasNote || isOpen || !shell) return;
+    animsRef.current.forEach((a) => a.cancel());
+    animsRef.current = [];
+    glidingRef.current = undefined;
+    shell.hidden = false;
+    shell.style.height = "auto";
+    setIsOpen(true);
+  }, [hasNote, isOpen]);
 
   /**
    * Open. See lib/noteMotion.ts for why it is built this way: the box goes
@@ -144,11 +178,13 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
     const showing = 1 - Number(getComputedStyle(veil).opacity);
     stopRunning();
 
-    // The keyboard slides down at the same time the box folds away.
+    // The keyboard slides down at the same time the box folds away, and the
+    // note goes with it (the screen above offers Undo).
+    removingRef.current = true;
     inputRef.current?.blur();
+    removingRef.current = false;
     setIsOpen(false);
-    setInputValue("");
-    lastSavedRef.current = "";
+    if (savedNote !== "") onRemoveNote(savedNote, chunkIndex);
 
     const done = () => {
       shell.hidden = true;
@@ -181,15 +217,19 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
 
   const handleToggle = () => (isOpen ? close() : open());
 
+  const handleFocus = () => {
+    removingRef.current = false;
+    noteAtFocusRef.current = savedNote;
+  };
+
+  // The note is already saved, keystroke by keystroke. Leaving the box only
+  // says so, once, and not when the tap that took focus was "Remove note".
   const handleBlur = () => {
-    if (discardRef.current) {
-      discardRef.current = false;
+    if (removingRef.current) {
+      removingRef.current = false;
       return;
     }
-    const trimmed = inputValue.trim();
-    if (!trimmed || trimmed === lastSavedRef.current) return;
-    onSaveNote(trimmed, chunkIndex);
-    lastSavedRef.current = trimmed;
+    if (hasNote && savedNote !== noteAtFocusRef.current) onCommitNote();
   };
 
   return (
@@ -203,8 +243,8 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
       <button
         type="button"
         onClick={handleToggle}
-        onMouseDown={() => { if (isOpen) discardRef.current = true; }}
-        onTouchStart={() => { if (isOpen) discardRef.current = true; }}
+        onMouseDown={() => { if (isOpen) removingRef.current = true; }}
+        onTouchStart={() => { if (isOpen) removingRef.current = true; }}
         aria-expanded={isOpen}
         className="note-toggle ml-auto mt-3 flex w-fit items-center gap-1.5 rounded-full border border-ink-300 px-3.5 py-1.5 text-[12px] font-semibold text-ink-700"
       >
@@ -237,9 +277,10 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
           <textarea
             ref={inputRef}
             rows={4}
-            value={inputValue}
+            value={savedNote}
             tabIndex={isOpen ? 0 : -1}
-            onChange={(e) => setInputValue(e.target.value)}
+            onChange={(e) => onChangeNote(e.target.value, chunkIndex)}
+            onFocus={handleFocus}
             onBlur={handleBlur}
             placeholder="Type a note…"
             className="w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
@@ -260,7 +301,7 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
       </div>
     </div>
   );
-}
+});
 
 function Runs({ runs, accent = false }: { runs: Run[]; accent?: boolean }) {
   return (

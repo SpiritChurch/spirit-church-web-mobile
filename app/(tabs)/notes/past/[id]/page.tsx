@@ -21,7 +21,8 @@ export default function PastMessagePage() {
     if (!messageId) return;
     const found = getNotes(messageId);
     if (found) {
-      setRecord(found);
+      // Keep the copy already on screen when this runs again (sign-in state settling).
+      setRecord((prev) => (prev?.messageId === messageId ? prev : found));
       return;
     }
     // Not on this phone: it may be saved in MySpirit from another phone.
