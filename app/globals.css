@@ -184,3 +184,12 @@ body:has(.spirit-theme) nav.fixed .text-ink-600 { color: #84948c; }
 /* Campaign theme: accents added with Option A. */
 body:has(.campaign-theme) .bg-brand-500 { background-color: #d1ae62; }
 body:has(.campaign-theme) .bg-background { background-color: #1e1d1d; }
+
+/* Add note box: fades in when shown (see InlineNoteChunk). Opacity and
+   transform only, so iPhone can draw it smoothly while the keyboard opens. */
+@keyframes note-pop {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.note-pop { animation: note-pop 180ms cubic-bezier(0.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .note-pop { animation: none; } }

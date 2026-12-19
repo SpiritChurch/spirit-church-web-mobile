@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { PlusCircle } from "lucide-react";
 import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
 
@@ -20,10 +21,10 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
 
   const handleToggle = () => {
     if (!isOpen) {
-      setIsOpen(true);
-      // Focus inside the tap so iPhone opens the keyboard right away, without
-      // jumping the page while the box is still growing.
-      inputRef.current?.focus({ preventScroll: true });
+      // Show the box now, then focus it inside the same tap so iPhone opens
+      // the keyboard and scrolls the box into view in one native motion.
+      flushSync(() => setIsOpen(true));
+      inputRef.current?.focus();
     } else {
       setIsOpen(false);
       setInputValue("");
@@ -65,31 +66,19 @@ const handleBlur = () => {
         {isOpen ? "Remove note" : "Add note"}
       </button>
 
-      <div
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
-          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-        }`}
-        onTransitionEnd={(e) => {
-          if (isOpen && e.propertyName === "grid-template-rows") {
-            inputRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-          }
-        }}
-      >
-        <div className="-mx-1 overflow-hidden px-1 pb-1">
-          <textarea
-            ref={inputRef}
-            rows={4}
-            value={inputValue}
-            tabIndex={isOpen ? 0 : -1}
-            aria-hidden={!isOpen}
-            onChange={(e) => setInputValue(e.target.value)}
-            onBlur={handleBlur}
-            placeholder="Type a note…"
-            className={`mt-2 w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-[background-color,border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
-              isOpen ? "translate-y-0" : "-translate-y-2"
-            }`}
-          />
-        </div>
+      {/* No height animation: on iPhone the keyboard slides up at the same
+          moment, and a growing box fights it. The box appears at full size
+          and only fades in, which the phone can draw smoothly. */}
+      <div hidden={!isOpen}>
+        <textarea
+          ref={inputRef}
+          rows={4}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onBlur={handleBlur}
+          placeholder="Type a note…"
+          className="note-pop mt-2 w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
+        />
       </div>
     </div>
   );
