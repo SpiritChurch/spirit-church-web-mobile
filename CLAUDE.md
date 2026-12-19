@@ -40,7 +40,7 @@ spirit-church-web-mobile/
 | Outreach Sync       | DECOMMISSIONED | `docs/Development/outreach-sync.md`    |
 | Giving              | ACTIVE   | `docs/Development/giving.md`           |
 | Campaign Mode       | BUILT    | `docs/Development/campaign-mode.md`    |
-| Auth / User Account | PLANNING | `docs/Development/auth.md`             |
+| Auth / User Account | ACTIVE   | `docs/Development/auth.md`             |
 
 ## Documentation Table of Contents
 

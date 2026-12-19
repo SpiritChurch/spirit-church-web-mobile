@@ -6,10 +6,13 @@ import Link from "next/link";
 import { SermonHeader } from "@/components/notes/SermonHeader";
 import { NotesClient } from "@/components/notes/NotesClient";
 import { getNotes, type SavedNotesRecord } from "@/lib/notesStorage";
+import { useMySpirit } from "@/lib/useMySpirit";
+import { loadRemoteMessage } from "@/lib/notesSync";
 
 export default function PastMessagePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const account = useMySpirit();
   const [record, setRecord] = useState<SavedNotesRecord | null>(null);
   const [notFound, setNotFound] = useState(false);
 
@@ -17,13 +20,30 @@ export default function PastMessagePage() {
     const messageId = Array.isArray(params.id) ? params.id[0] : params.id;
     if (!messageId) return;
     const found = getNotes(messageId);
-    if (!found) {
-      setNotFound(true);
-      router.replace("/notes/past");
+    if (found) {
+      setRecord(found);
       return;
     }
-    setRecord(found);
-  }, [params.id, router]);
+    // Not on this phone: it may be saved in MySpirit from another phone.
+    if (account.status === "loading") return;
+    let live = true;
+    (async () => {
+      const remote =
+        account.status === "signed-in"
+          ? await loadRemoteMessage(messageId).catch(() => null)
+          : null;
+      if (!live) return;
+      if (remote) {
+        setRecord(remote);
+      } else {
+        setNotFound(true);
+        router.replace("/notes/past");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [params.id, router, account.status]);
 
   if (notFound || !record) return null;
 
