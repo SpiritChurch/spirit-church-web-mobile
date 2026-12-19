@@ -63,7 +63,7 @@ export function PastMessagesList({ currentMessageId }: PastMessagesListProps) {
         <div className="px-8 py-24 text-center">
           <p className="text-[15px] font-semibold text-ink-900">No past notes yet</p>
           <p className="mt-2 text-[13px] text-ink-600">
-            Notes you take will show up here after the message ends.
+            Notes you take will show up here.
           </p>
         </div>
       </>
