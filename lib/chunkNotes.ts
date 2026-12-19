@@ -28,8 +28,16 @@ export function hasText(note: string | null | undefined): boolean {
 export function notesSignature(
   freeNotes: string | null | undefined,
   chunkNotes: readonly (string | null | undefined)[] | null | undefined,
+  blanks?: readonly (string | null | undefined)[] | null,
 ): string {
-  const chunks = (chunkNotes ?? []).map((c) => c ?? "");
-  while (chunks.length > 0 && chunks[chunks.length - 1] === "") chunks.pop();
-  return JSON.stringify([freeNotes ?? "", chunks]);
+  const chunks = unpadded(chunkNotes);
+  const filled = unpadded(blanks);
+  // Fill-in-the-blank answers count as notes too. A message without any signs as it always did.
+  return JSON.stringify(filled.length > 0 ? [freeNotes ?? "", chunks, filled] : [freeNotes ?? "", chunks]);
+}
+
+function unpadded(list: readonly (string | null | undefined)[] | null | undefined): string[] {
+  const out = (list ?? []).map((c) => c ?? "");
+  while (out.length > 0 && out[out.length - 1] === "") out.pop();
+  return out;
 }
