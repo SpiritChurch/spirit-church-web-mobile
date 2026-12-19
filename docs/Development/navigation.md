@@ -20,6 +20,13 @@ Shared navigation components used across all pages. Currently a single `BottomNa
 
 ## Recent Sessions
 
+### Session 03 (2026-12-19) — Tab bar steps aside while typing
+
+**Goal:** On iPhone the fixed tab bar and the floating notes button rode up over the keyboard while taking notes.
+
+- New `lib/useKeyboardOpen.ts` (mounted in `BottomNav`) puts `keyboard-open` on `<html>` while a text field has focus. Focus moving between fields keeps it on.
+- `globals.css`: with `keyboard-open`, `nav.fixed` slides down and fades out, and `.floating-note-btn` shrinks and fades. Both glide back when typing ends. Reduced motion turns this off.
+
 ### Session 02 (2026-06-06) — Remove hide-on-scroll, always-visible nav
 
 **Goal/Problem:** Remove the hide-on-scroll behavior so the bottom nav is always visible.

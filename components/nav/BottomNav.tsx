@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useKeyboardOpen } from "@/lib/useKeyboardOpen";
 import { Home, BookOpen, CalendarDays, Heart } from "lucide-react";
 
 const tabs = [
@@ -13,6 +14,9 @@ const tabs = [
 
 export function BottomNav() {
   const pathname = usePathname();
+  // While typing, the tab bar (and the floating notes button) step aside
+  // like an iOS tab bar does, instead of riding up over the keyboard.
+  useKeyboardOpen();
 
   return (
     <nav
