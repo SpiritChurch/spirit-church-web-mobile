@@ -107,3 +107,37 @@ export function revealAboveKeyboard(el: HTMLElement, margin = 24) {
   if (Math.abs(delta) < 2) return;
   window.scrollBy({ top: delta, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
+
+/**
+ * Room to leave under the box. In Safari, the floating address pill sits on
+ * top of the page just above the keyboard, so leave space for it too. A
+ * home-screen install has no pill.
+ */
+function bottomMargin() {
+  const standalone =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia?.("(display-mode: standalone)").matches;
+  return standalone ? 24 : 72;
+}
+
+/**
+ * Keep `el` fully in view while the keyboard slides up and settles. iPhone
+ * reports the keyboard's size in steps, so this re-checks each time the
+ * visible area changes, for a short while, instead of guessing a delay.
+ */
+export function followKeyboard(el: HTMLElement, forMs = 1400) {
+  const vv = window.visualViewport;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => revealAboveKeyboard(el, bottomMargin()), 60);
+  };
+  check();
+  if (!vv) return;
+  vv.addEventListener("resize", check);
+  vv.addEventListener("scroll", check);
+  setTimeout(() => {
+    vv.removeEventListener("resize", check);
+    vv.removeEventListener("scroll", check);
+  }, forMs);
+}
