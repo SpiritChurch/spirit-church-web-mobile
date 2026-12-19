@@ -60,17 +60,23 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
     const from = currentHeight();
     stopRunning();
 
-    // 1. Inside the tap: start the keyboard, aimed at where the box will be.
-    const pageY = button.getBoundingClientRect().bottom + window.scrollY;
-    cleanupRef.current?.();
-    let handedOff = false;
-    const proxy = openKeyboardAt(pageY, () => handOff());
-    cleanupRef.current = proxy.remove;
-
+    // Measure the open size first (all synchronous, still inside the tap).
     flushSync(() => setIsOpen(true));
     shell.hidden = false;
     shell.style.height = "auto";
     const to = shell.getBoundingClientRect().height;
+    shell.style.height = `${from}px`;
+
+    // 1. Start the keyboard with a stand-in the exact size and place of the
+    //    open box, so iPhone scrolls once, to the right spot, while it opens.
+    const r = button.getBoundingClientRect();
+    cleanupRef.current?.();
+    let handedOff = false;
+    const proxy = openKeyboardAt(
+      { top: r.bottom + window.scrollY, left: shell.getBoundingClientRect().left, width: shell.offsetWidth, height: to },
+      () => handOff(),
+    );
+    cleanupRef.current = proxy.remove;
 
     function handOff() {
       if (handedOff) return;

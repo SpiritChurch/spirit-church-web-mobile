@@ -54,12 +54,12 @@ export const CLOSE_MS = 300;
 export const CLOSE_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 /**
- * Focus a stand-in field at (pageY) so the keyboard opens inside the tap.
+ * Focus a stand-in field over the spot where the box will open, so the keyboard opens inside the tap.
  * If the person starts typing before the hand-off, onType fires right away
  * so the real box can take over without losing a letter.
  */
 export function openKeyboardAt(
-  pageY: number,
+  box: { top: number; left: number; width: number; height: number },
   onType: (text: string) => void,
 ): { take: () => string; remove: () => void } {
   const proxy = document.createElement("input");
@@ -68,10 +68,11 @@ export function openKeyboardAt(
   proxy.tabIndex = -1;
   Object.assign(proxy.style, {
     position: "absolute",
-    top: `${pageY}px`,
-    left: "0",
-    width: "1px",
-    height: "1px",
+    top: `${box.top}px`,
+    left: `${box.left}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    caretColor: "transparent",
     opacity: "0",
     fontSize: "16px", // under 16px, iPhone zooms the page
     border: "0",
