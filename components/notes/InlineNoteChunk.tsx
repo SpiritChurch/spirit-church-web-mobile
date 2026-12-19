@@ -1,9 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PlusCircle } from "lucide-react";
 import { sentenceCase, toBlocks, type NoteBlock, type Run } from "@/lib/notesFormat";
+import {
+  CLOSE_EASING,
+  CLOSE_MS,
+  SPRING_MS,
+  openKeyboardAt,
+  prefersReducedMotion,
+  revealAboveKeyboard,
+  springEasing,
+} from "@/lib/noteMotion";
 
 interface InlineNoteChunkProps {
   lines: string[];
@@ -16,23 +25,145 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const discardRef = useRef(false);
   const lastSavedRef = useRef("");
+  const animsRef = useRef<Animation[]>([]);
+  const cleanupRef = useRef<(() => void) | null>(null);
 
-  const handleToggle = () => {
-    if (!isOpen) {
-      // Show the box now, then focus it inside the same tap so iPhone opens
-      // the keyboard and scrolls the box into view in one native motion.
-      flushSync(() => setIsOpen(true));
-      inputRef.current?.focus();
-    } else {
-      setIsOpen(false);
-      setInputValue("");
-      lastSavedRef.current = "";
-    }
+  // Stop anything still running if the chunk goes away mid-animation.
+  useEffect(
+    () => () => {
+      animsRef.current.forEach((a) => a.cancel());
+      cleanupRef.current?.();
+    },
+    [],
+  );
+
+  /** Current height of the shell, so a reversed tap starts where it is. */
+  const currentHeight = () => shellRef.current?.getBoundingClientRect().height ?? 0;
+
+  const stopRunning = () => {
+    animsRef.current.forEach((a) => a.cancel());
+    animsRef.current = [];
   };
 
-const handleBlur = () => {
+  const open = () => {
+    const shell = shellRef.current;
+    const card = cardRef.current;
+    const input = inputRef.current;
+    const button = buttonRef.current;
+    if (!shell || !card || !input || !button) return;
+
+    const from = currentHeight();
+    stopRunning();
+
+    // 1. Inside the tap: start the keyboard, aimed at where the box will be.
+    const pageY = button.getBoundingClientRect().bottom + window.scrollY;
+    cleanupRef.current?.();
+    let handedOff = false;
+    const proxy = openKeyboardAt(pageY, () => handOff());
+    cleanupRef.current = proxy.remove;
+
+    flushSync(() => setIsOpen(true));
+    shell.hidden = false;
+    shell.style.height = "auto";
+    const to = shell.getBoundingClientRect().height;
+
+    function handOff() {
+      if (handedOff) return;
+      handedOff = true;
+      // Anything typed into the stand-in carries over to the real box.
+      const typed = proxy.take();
+      if (typed) setInputValue((v) => v + typed);
+      input!.focus({ preventScroll: true });
+      proxy.remove();
+      cleanupRef.current = null;
+      revealAboveKeyboard(card!);
+    }
+
+    if (prefersReducedMotion()) {
+      handOff();
+      return;
+    }
+
+    // 2. The box springs open; everything below glides down with it.
+    const ease = springEasing();
+    shell.style.height = `${from}px`;
+    const grow = shell.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: SPRING_MS,
+      easing: ease,
+    });
+    const appear = card.animate(
+      [
+        { opacity: 0, transform: "translateY(-8px) scale(0.97)", filter: "blur(2px)" },
+        { opacity: 1, transform: "none", filter: "blur(0)" },
+      ],
+      { duration: SPRING_MS - 80, delay: 40, easing: ease, fill: "backwards" },
+    );
+    animsRef.current = [grow, appear];
+
+    // 3. Once it has room, the real box takes focus. The keyboard stays up.
+    grow.finished
+      .then(() => {
+        shell.style.height = "auto";
+        handOff();
+        // The keyboard may still be settling; check again once it has.
+        setTimeout(() => revealAboveKeyboard(card), 250);
+      })
+      .catch(() => {});
+  };
+
+  const close = () => {
+    const shell = shellRef.current;
+    const card = cardRef.current;
+    if (!shell || !card) return;
+
+    const from = currentHeight();
+    stopRunning();
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+
+    // The keyboard slides down at the same time the box folds away.
+    inputRef.current?.blur();
+    setIsOpen(false);
+    setInputValue("");
+    lastSavedRef.current = "";
+
+    const done = () => {
+      shell.hidden = true;
+      shell.style.height = "0px";
+    };
+    if (prefersReducedMotion()) {
+      done();
+      return;
+    }
+    shell.style.height = `${from}px`;
+    const shrink = shell.animate([{ height: `${from}px` }, { height: "0px" }], {
+      duration: CLOSE_MS,
+      easing: CLOSE_EASING,
+    });
+    const fade = card.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(-6px) scale(0.98)" },
+      ],
+      { duration: CLOSE_MS - 60, easing: CLOSE_EASING, fill: "forwards" },
+    );
+    animsRef.current = [shrink, fade];
+    shrink.finished
+      .then(() => {
+        fade.cancel();
+        done();
+      })
+      .catch(() => {});
+  };
+
+  const handleToggle = () => (isOpen ? close() : open());
+
+  const handleBlur = () => {
     if (discardRef.current) {
       discardRef.current = false;
       return;
@@ -52,33 +183,50 @@ const handleBlur = () => {
       </div>
 
       <button
+        ref={buttonRef}
         type="button"
         onClick={handleToggle}
         onMouseDown={() => { if (isOpen) discardRef.current = true; }}
         onTouchStart={() => { if (isOpen) discardRef.current = true; }}
-        className="ml-auto mt-3 flex w-fit items-center gap-1.5 rounded-full border border-ink-300 px-3.5 py-1.5 text-[12px] font-semibold text-ink-700 transition-opacity active:opacity-60"
+        aria-expanded={isOpen}
+        className="note-toggle ml-auto mt-3 flex w-fit items-center gap-1.5 rounded-full border border-ink-300 px-3.5 py-1.5 text-[12px] font-semibold text-ink-700"
       >
         <PlusCircle
           size={15}
           strokeWidth={1.75}
-          className={`transition-transform duration-200 ${isOpen ? "rotate-45" : ""}`}
+          className={`note-toggle-icon ${isOpen ? "rotate-45" : ""}`}
         />
-        {isOpen ? "Remove note" : "Add note"}
+        <span className="grid">
+          <span
+            className={`note-toggle-label col-start-1 row-start-1 ${isOpen ? "opacity-0" : "opacity-100"}`}
+            aria-hidden={isOpen}
+          >
+            Add note
+          </span>
+          <span
+            className={`note-toggle-label col-start-1 row-start-1 ${isOpen ? "opacity-100" : "opacity-0"}`}
+            aria-hidden={!isOpen}
+          >
+            Remove note
+          </span>
+        </span>
       </button>
 
-      {/* No height animation: on iPhone the keyboard slides up at the same
-          moment, and a growing box fights it. The box appears at full size
-          and only fades in, which the phone can draw smoothly. */}
-      <div hidden={!isOpen}>
-        <textarea
-          ref={inputRef}
-          rows={4}
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onBlur={handleBlur}
-          placeholder="Type a note…"
-          className="note-pop mt-2 w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
-        />
+      {/* Height is driven from open()/close() so it can spring and reverse
+          mid-flight; the card inside fades and settles into place. */}
+      <div ref={shellRef} hidden className="overflow-hidden" style={{ height: 0 }}>
+        <div ref={cardRef} className="px-0.5 pb-1 pt-2 will-change-transform">
+          <textarea
+            ref={inputRef}
+            rows={4}
+            value={inputValue}
+            tabIndex={isOpen ? 0 : -1}
+            onChange={(e) => setInputValue(e.target.value)}
+            onBlur={handleBlur}
+            placeholder="Type a note…"
+            className="w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
+          />
+        </div>
       </div>
     </div>
   );

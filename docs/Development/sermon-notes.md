@@ -57,7 +57,7 @@ Live in-person note-taking feature. Users follow the message outline pulled from
 
 - `/notes/past` no longer excludes the current message, so a message is listed as soon as a note is taken on it. The page no longer fetches the latest message just to exclude it.
 - Empty state now reads "Notes you take will show up here."
-- Add note box (`InlineNoteChunk`): no height animation (it fought the iPhone keyboard sliding up). The box is shown at full size with a 180 ms fade (`.note-pop` in globals.css), and focused inside the same tap via `flushSync` so iOS opens the keyboard and scrolls in one motion. Remove note closes it instantly. Reduced motion turns the fade off.
+- Add note box (`InlineNoteChunk` + `lib/noteMotion.ts`): the tap focuses a hidden stand-in field placed where the box will open, so iPhone starts the keyboard inside the tap and scrolls to the right spot. The box springs open (a UIKit-like spring as CSS `linear()`, 520 ms, cubic-bezier fallback) with a soft fade, blur and settle. Focus then moves to the real box with the keyboard still up, and the page glides so the box sits above the keyboard (visualViewport). Letters typed before the hand-off carry over. Close folds the box away in 300 ms while the keyboard drops. The plus turns to an x with a slight spring, labels cross-fade, and the pill squeezes on press. Reduced motion skips all of it.
 - Note boxes (`NoteEditor`, `InlineNoteChunk`) now use 16px text. iPhone Safari zooms the page into any text box under 16px when it's tapped.
 
 ### Session 15 (2026-12-15) — Notes save to MySpirit when signed in (OW-1334)
