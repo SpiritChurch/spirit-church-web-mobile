@@ -21,7 +21,9 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
   const handleToggle = () => {
     if (!isOpen) {
       setIsOpen(true);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      // Focus inside the tap so iPhone opens the keyboard right away, without
+      // jumping the page while the box is still growing.
+      inputRef.current?.focus({ preventScroll: true });
     } else {
       setIsOpen(false);
       setInputValue("");
@@ -64,19 +66,30 @@ const handleBlur = () => {
       </button>
 
       <div
-        className={`overflow-hidden transition-[max-height] duration-300 ease-in-out ${
-          isOpen ? "max-h-48" : "max-h-0"
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
+          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
         }`}
+        onTransitionEnd={(e) => {
+          if (isOpen && e.propertyName === "grid-template-rows") {
+            inputRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }
+        }}
       >
-        <textarea
-          ref={inputRef}
-          rows={4}
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onBlur={handleBlur}
-          placeholder="Type a note…"
-          className="mt-2 w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-colors"
-        />
+        <div className="-mx-1 overflow-hidden px-1 pb-1">
+          <textarea
+            ref={inputRef}
+            rows={4}
+            value={inputValue}
+            tabIndex={isOpen ? 0 : -1}
+            aria-hidden={!isOpen}
+            onChange={(e) => setInputValue(e.target.value)}
+            onBlur={handleBlur}
+            placeholder="Type a note…"
+            className={`mt-2 w-full resize-none rounded-xl border border-ink-300 bg-ink-200 px-4 py-3 text-[16px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-[background-color,border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
+              isOpen ? "translate-y-0" : "-translate-y-2"
+            }`}
+          />
+        </div>
       </div>
     </div>
   );
