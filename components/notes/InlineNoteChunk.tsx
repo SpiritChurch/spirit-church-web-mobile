@@ -10,7 +10,7 @@ import {
   SPRING_MS,
   openKeyboardAt,
   prefersReducedMotion,
-  revealAboveKeyboard,
+  followKeyboard,
   springEasing,
 } from "@/lib/noteMotion";
 
@@ -87,7 +87,7 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
       input!.focus({ preventScroll: true });
       proxy.remove();
       cleanupRef.current = null;
-      revealAboveKeyboard(card!);
+      followKeyboard(card!);
     }
 
     if (prefersReducedMotion()) {
@@ -116,8 +116,6 @@ export function InlineNoteChunk({ lines, chunkIndex, savedNote, onSaveNote }: In
       .then(() => {
         shell.style.height = "auto";
         handOff();
-        // The keyboard may still be settling; check again once it has.
-        setTimeout(() => revealAboveKeyboard(card), 250);
       })
       .catch(() => {});
   };
